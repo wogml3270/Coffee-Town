@@ -72,7 +72,8 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
   if (action.type === "DISCARD_DRINK") return { ...state, preparation: null };
   if (action.type === "MISTAKE") return { ...state, remainingTimeSec: Math.max(0, state.remainingTimeSec - action.penaltySec) };
   if (action.type === "START") {
-    return { ...state, phase: "playing", remainingTimeSec: 300 + (action.bonusTimeSec ?? 0) };
+    const firstOrder = state.orders[0];
+    return { ...state, phase: "playing", remainingTimeSec: 300 + (action.bonusTimeSec ?? 0), preparation: firstOrder ? startPreparation(firstOrder) : null };
   }
   if (state.phase !== "playing") return state;
 
@@ -101,8 +102,8 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       xp,
       level: Math.max(state.level, Math.floor(Math.sqrt(xp / 100)) + 1),
       remainingTimeSec: state.remainingTimeSec + (action.bonusTimeSec ?? 0),
-      preparation: null,
-      orders: state.orders.map((candidate) => candidate.id === order.id ? action.replacement : candidate),
+      preparation: startPreparation(action.replacement),
+      orders: [action.replacement],
     };
   }
   if (action.type === "MOVE_OR_MERGE") {
