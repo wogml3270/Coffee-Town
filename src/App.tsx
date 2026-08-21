@@ -18,7 +18,7 @@ const recipes: readonly Recipe[] = [
   { inputs: ["matcha_powder", "steamed_milk"], result: "matcha_latte", type: "RECIPE_COMBINE" },
 ];
 const orderItems = ["cafe_latte_hot", "matcha_latte", "grapefruit_aide", "lemon_aide"] as const;
-const baseItems = ["coffee_beans", "milk", "hot_water", "cold_water", "sparkling_water"] as const;
+const baseItems = ["espresso_shot", "steamed_milk", "matcha_powder", "grapefruit_syrup", "lemon_syrup", "sparkling_water"] as const;
 const customers = ["민서", "도윤", "하린", "서준", "지우"] as const;
 const makeOrder = (n: number): Order => { const itemId = orderItems[n % orderItems.length] ?? orderItems[0]; return { id: `order-${n}`, customerName: customers[n % customers.length] ?? "손님", itemId, reward: itemId === "matcha_latte" ? 280 : 350 }; };
 const initialItems = ["espresso_shot", "steamed_milk", "matcha_powder", "steamed_milk", "grapefruit_syrup", "sparkling_water", "lemon_syrup", "sparkling_water", "coffee_beans"] as const;
@@ -69,9 +69,14 @@ export const App = () => {
   useEffect(() => { if (state.phase !== "playing") return; const id = window.setInterval(() => dispatch({ type: "TICK" }), 1000); return () => window.clearInterval(id); }, [state.phase]);
   if (state.phase === "start") return <StartScreen onGuestStart={async () => {
     if (isSupabaseConfigured()) {
-      const session = await ensureGuestSession();
-      setUserId(session.user.id);
-      setIsAnonymous(session.user.is_anonymous ?? true);
+      try {
+        const session = await ensureGuestSession();
+        setUserId(session.user.id);
+        setIsAnonymous(session.user.is_anonymous ?? true);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        if (!message.toLowerCase().includes("anonymous sign-ins are disabled")) throw error;
+      }
     }
     dispatch({ type: "START" });
   }}/>;
@@ -79,5 +84,5 @@ export const App = () => {
   const move = (from: Position, to: Position) => { if (processMoveOrMerge(state, from, to, recipes) === state) return false; dispatch({ type: "MOVE_OR_MERGE", from, to, recipes }); return true; };
   const serve = (from: Position, orderId: string) => { const itemId = state.grid[from.y]?.[from.x]?.itemId; const order = state.orders.find((item) => item.id === orderId); if (!itemId || itemId !== order?.itemId) return false; dispatch({ type: "SERVE_ORDER", from, orderId, replacement: makeOrder(sequence.current++) }); return true; };
   const addItem = () => { if (!state.grid.flat().some((cell) => cell.itemId === null)) return false; dispatch({ type: "ADD_ITEM", itemId: baseItems[Math.floor(Math.random() * baseItems.length)] ?? baseItems[0] }); return true; };
-  return <><MergeBoard itemLabels={labels} onAddItem={addItem} onLoginRequest={() => setLoginOpen(true)} onMove={move} onServe={serve} state={state}/><LoginModal mode={isAnonymous ? "link" : "sign-in"} onClose={() => setLoginOpen(false)} open={loginOpen}/></>;
+  return <><MergeBoard itemLabels={labels} onAddItem={addItem} onLoginRequest={() => setLoginOpen(true)} onMove={move} onServe={serve} state={state}/><LoginModal mode={userId && isAnonymous ? "link" : "sign-in"} onClose={() => setLoginOpen(false)} open={loginOpen}/></>;
 };

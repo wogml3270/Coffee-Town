@@ -8,6 +8,15 @@ export const GameIcon = ({ itemId, className = "size-10" }: GameIconProps) => {
   if (itemId.includes("bean")) return (
     <svg {...common} className={className} aria-hidden="true"><path d="M46 10C26 8 11 23 14 43c2 13 15 16 25 8 13-10 18-28 7-41Z" fill="#9B6B57"/><path d="M43 14c-2 13-10 18-25 30" stroke="#5F3E34" strokeWidth="5" strokeLinecap="round"/></svg>
   );
+  if (itemId === "steamed_milk" || itemId === "milk_foam") return (
+    <svg {...common} className={className} aria-hidden="true"><path d="M13 18h36v23c0 10-8 16-18 16S13 51 13 41V18Z" fill="#F7F1E8" stroke="#6D5B52" strokeWidth="3"/><path d="M49 25h5c8 0 8 14 0 14h-5" stroke="#6D5B52" strokeWidth="4"/><ellipse cx="31" cy="18" rx="18" ry="7" fill="#FFFDF8" stroke="#6D5B52" strokeWidth="3"/><path d="M25 18c4-4 10-4 14 0-4 4-10 4-14 0Z" fill="#D8BDA7"/></svg>
+  );
+  if (itemId.includes("water")) return (
+    <svg {...common} className={className} aria-hidden="true"><path d="M32 7c8 13 18 23 18 34a18 18 0 1 1-36 0C14 30 24 20 32 7Z" fill={itemId.includes("sparkling") ? "#CDE9E8" : "#C9E2F1"} stroke="#5D8D9B" strokeWidth="3"/><circle cx="27" cy="37" r="3" fill="#FFF"/><circle cx="36" cy="29" r="2.5" fill="#FFF"/><circle cx="39" cy="43" r="2" fill="#FFF"/></svg>
+  );
+  if (itemId.includes("ice")) return (
+    <svg {...common} className={className} aria-hidden="true"><path d="m13 19 21-8 18 14-5 25-25 3L11 36l2-17Z" fill="#DDF2F5" stroke="#78A8B3" strokeWidth="3"/><path d="m13 19 19 13 20-7M32 32l-10 21" stroke="#A7CFD7" strokeWidth="2"/></svg>
+  );
   if (itemId.includes("milk")) return (
     <svg {...common} className={className} aria-hidden="true"><path d="M20 16h26l5 10v30H14V26l6-10Z" fill="#F8FBFF" stroke="#6E8DA1" strokeWidth="3"/><path d="M20 16V8h25v8M15 29h36v18H15z" fill="#CDEBF4"/><path d="M25 38h16" stroke="#4C8DA8" strokeWidth="4" strokeLinecap="round"/></svg>
   );
@@ -27,4 +36,3 @@ export const GameIcon = ({ itemId, className = "size-10" }: GameIconProps) => {
     <svg {...common} className={className} aria-hidden="true"><path d="M13 18h36v23c0 10-8 16-18 16S13 51 13 41V18Z" fill="#A46D54" stroke="#5B4037" strokeWidth="3"/><path d="M49 25h5c8 0 8 14 0 14h-5" stroke="#5B4037" strokeWidth="4"/><ellipse cx="31" cy="18" rx="18" ry="7" fill="#6D4536"/></svg>
   );
 };
-
