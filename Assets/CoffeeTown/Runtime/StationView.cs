@@ -36,7 +36,7 @@ namespace CoffeeTown.Runtime
             if (interactionArea == null) return;
             interactionArea.color = nearby
                 ? new Color32(255, 222, 122, 78)
-                : new Color32(35, 22, 20, 22);
+                : new Color32(35, 22, 20, 8);
         }
 
         public void SetProgress(float normalized, bool timingZone = false)

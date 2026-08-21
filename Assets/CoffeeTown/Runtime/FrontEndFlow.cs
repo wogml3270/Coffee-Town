@@ -46,6 +46,13 @@ namespace CoffeeTown.Runtime
         {
             yield return null;
             StartStage();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-capture") >= 0)
+            {
+                yield return new WaitForSeconds(1f);
+                ScreenCapture.CaptureScreenshot("/private/tmp/coffee-town-layout.png");
+                yield return new WaitForSeconds(1f);
+                Application.Quit();
+            }
         }
 
         private void OnDestroy()
