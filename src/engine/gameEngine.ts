@@ -9,7 +9,7 @@ export type GameAction =
   | Readonly<{ type: "TICK" }>
   | Readonly<{ type: "MOVE_OR_MERGE"; from: Position; to: Position; recipes: readonly Recipe[] }>
   | Readonly<{ type: "ADD_ITEM"; itemId: ItemId }>
-  | Readonly<{ type: "SERVE_ORDER"; from: Position; orderId: string; replacement: Order; bonusGold?: number }>;
+  | Readonly<{ type: "SERVE_ORDER"; from: Position; orderId: string; replacement: Order; bonusGold?: number; bonusTimeSec?: number }>;
 
 const updateCell = (
   state: GameState,
@@ -75,7 +75,8 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
   }
   if (action.type === "ADD_ITEM") return addItemToBoard(state, action.itemId);
   if (action.type === "SERVE_ORDER") {
-    return serveOrder(state, action.from, action.orderId, action.replacement, action.bonusGold);
+    const served = serveOrder(state, action.from, action.orderId, action.replacement, action.bonusGold);
+    return served === state ? state : { ...served, remainingTimeSec: served.remainingTimeSec + (action.bonusTimeSec ?? 0) };
   }
   return state;
 };
