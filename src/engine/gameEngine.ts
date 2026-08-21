@@ -1,9 +1,14 @@
-import type { GameState, ItemId, Order, Position, Recipe } from "../types/game";
+import type { BaristaActionId, BaristaRecipe, GameState, ItemId, Order, Position, Recipe } from "../types/game";
 import { processMoveOrMerge } from "./mergeEngine";
+import { applyBaristaAction, isPreparationComplete, startPreparation } from "./baristaEngine";
 
 export type GameAction =
-  | Readonly<{ type: "START" }>
+  | Readonly<{ type: "START"; bonusTimeSec?: number }>
   | Readonly<{ type: "RETURN_HOME" }>
+  | Readonly<{ type: "SELECT_ORDER"; orderId: string }>
+  | Readonly<{ type: "BARISTA_ACTION"; actionId: BaristaActionId; recipe: BaristaRecipe }>
+  | Readonly<{ type: "DISCARD_DRINK" }>
+  | Readonly<{ type: "SERVE_DRINK"; replacement: Order; recipe: BaristaRecipe; bonusGold?: number; bonusTimeSec?: number }>
   | Readonly<{ type: "HYDRATE_PROGRESS"; gold: number; xp: number; level: number }>
   | Readonly<{ type: "BUY_UPGRADE"; cost: number }>
   | Readonly<{ type: "TICK" }>
@@ -57,8 +62,13 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     return action.cost <= state.gold ? { ...state, gold: state.gold - action.cost } : state;
   }
   if (action.type === "RETURN_HOME") return { ...state, phase: "start" };
+  if (action.type === "SELECT_ORDER") {
+    const order = state.orders.find((candidate) => candidate.id === action.orderId);
+    return order ? { ...state, preparation: startPreparation(order) } : state;
+  }
+  if (action.type === "DISCARD_DRINK") return { ...state, preparation: null };
   if (action.type === "START") {
-    return { ...state, phase: "playing", remainingTimeSec: 300 };
+    return { ...state, phase: "playing", remainingTimeSec: 300 + (action.bonusTimeSec ?? 0) };
   }
   if (state.phase !== "playing") return state;
 
@@ -68,6 +78,27 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       ...state,
       remainingTimeSec,
       phase: remainingTimeSec === 0 ? "ended" : "playing",
+    };
+  }
+  if (action.type === "BARISTA_ACTION") {
+    if (!state.preparation) return state;
+    const preparation = applyBaristaAction(state.preparation, action.recipe, action.actionId);
+    return preparation === state.preparation ? state : { ...state, preparation };
+  }
+  if (action.type === "SERVE_DRINK") {
+    const preparation = state.preparation;
+    if (!preparation || !isPreparationComplete(preparation, action.recipe)) return state;
+    const order = state.orders.find((candidate) => candidate.id === preparation.orderId);
+    if (!order || order.itemId !== preparation.itemId) return state;
+    const xp = state.xp + order.rewardXp;
+    return {
+      ...state,
+      gold: state.gold + order.reward + (action.bonusGold ?? 0),
+      xp,
+      level: Math.max(state.level, Math.floor(Math.sqrt(xp / 100)) + 1),
+      remainingTimeSec: state.remainingTimeSec + (action.bonusTimeSec ?? 0),
+      preparation: null,
+      orders: state.orders.map((candidate) => candidate.id === order.id ? action.replacement : candidate),
     };
   }
   if (action.type === "MOVE_OR_MERGE") {

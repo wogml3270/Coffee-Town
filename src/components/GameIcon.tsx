@@ -5,6 +5,9 @@ type GameIconProps = Readonly<{ itemId: ItemId; className?: string }>;
 const common = { viewBox: "0 0 64 64", fill: "none", xmlns: "http://www.w3.org/2000/svg" };
 
 export const GameIcon = ({ itemId, className = "size-10" }: GameIconProps) => {
+  if (itemId.includes("sauce") || itemId.includes("syrup")) return (
+    <svg {...common} className={className} aria-hidden="true"><path d="M22 8h20v9l5 7v31H17V24l5-7V8Z" fill="#D7A873" stroke="#694A38" strokeWidth="3"/><path d="M24 8h16M20 29h24v16H20z" fill="#F5E4C9"/><path d="M26 37h12" stroke="#9A6847" strokeWidth="3" strokeLinecap="round"/></svg>
+  );
   if (itemId.includes("bean")) return (
     <svg {...common} className={className} aria-hidden="true"><path d="M46 10C26 8 11 23 14 43c2 13 15 16 25 8 13-10 18-28 7-41Z" fill="#9B6B57"/><path d="M43 14c-2 13-10 18-25 30" stroke="#5F3E34" strokeWidth="5" strokeLinecap="round"/></svg>
   );

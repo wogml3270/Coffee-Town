@@ -8,7 +8,7 @@ export const createGameSession = async (userId: string, state: GameState) => {
       user_id: userId,
       duration_sec: state.remainingTimeSec,
       remaining_sec: state.remainingTimeSec,
-      board_state: state.grid,
+      board_state: { preparation: state.preparation, orders: state.orders },
     })
     .select("id")
     .single();
@@ -27,7 +27,7 @@ export const syncGameSession = async (
       remaining_sec: state.remainingTimeSec,
       earned_gold: state.gold,
       earned_xp: state.xp,
-      board_state: state.grid,
+      board_state: { preparation: state.preparation, orders: state.orders },
       ended_at: state.phase === "ended" ? new Date().toISOString() : null,
       updated_at: new Date().toISOString(),
     })

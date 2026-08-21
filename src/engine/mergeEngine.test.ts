@@ -13,6 +13,7 @@ const stateWith = (first: string | null, second: string | null): GameState => ({
   gold: 0,
   xp: 0,
   level: 1,
+  preparation: null,
   orders: [],
   grid: [[
     { x: 0, y: 0, itemId: first },

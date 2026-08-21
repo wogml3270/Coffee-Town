@@ -9,6 +9,7 @@ const state: GameState = {
   gold: 10,
   xp: 0,
   level: 1,
+  preparation: null,
   orders: [{ id: "one", customerName: "민서", itemId: "latte", reward: 300, rewardXp: 30 }],
   grid: [[{ x: 0, y: 0, itemId: "bean" }, { x: 1, y: 0, itemId: null }]],
 };

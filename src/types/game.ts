@@ -21,6 +21,7 @@ export type GameState = Readonly<{
   level: number;
   grid: GameGrid;
   orders: ReadonlyArray<Order>;
+  preparation: DrinkPreparation | null;
 }>;
 
 export type Order = Readonly<{
@@ -29,6 +30,24 @@ export type Order = Readonly<{
   itemId: ItemId;
   reward: number;
   rewardXp: number;
+}>;
+
+export type BaristaActionId =
+  | "coffee_beans" | "grind" | "extract" | "hot_water" | "cold_water"
+  | "ice" | "milk" | "steam" | "grapefruit_syrup" | "sparkling_water"
+  | "cold_brew" | "vanilla_bean_sauce" | "oat_milk";
+
+export type BaristaRecipe = Readonly<{
+  itemId: ItemId;
+  name: string;
+  steps: readonly BaristaActionId[];
+  unlockLevel: number;
+}>;
+
+export type DrinkPreparation = Readonly<{
+  orderId: string;
+  itemId: ItemId;
+  completedSteps: readonly BaristaActionId[];
 }>;
 
 export type RecipeType = "SAME_MERGE" | "RECIPE_COMBINE";

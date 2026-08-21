@@ -57,7 +57,7 @@ export const StartScreen = ({ authReady, currentUser, onGuestStart, onPlayerStar
         </div>
         <p className="animate-rise mb-2 text-xs font-bold tracking-[.28em] text-[#6E8C7A]">YOUR EVERYDAY CAFE</p>
         <h1 className="animate-rise-delay text-4xl font-black tracking-[-.045em] text-[#283E35]">Coffee Town</h1>
-        <p className="mx-auto mt-5 max-w-xs text-sm leading-6 text-[#68736D]">재료를 합치고, 주문을 완성하고,<br/>짧은 이동 시간을 나만의 카페로 채워보세요.</p>
+        <p className="mx-auto mt-5 max-w-xs text-sm leading-6 text-[#68736D]">주문을 읽고, 장비를 다루고,<br/>한 손으로 나만의 카페 영업을 시작하세요.</p>
 
         <div className="animate-rise-late mt-10 space-y-3">
           {!authReady ? (
