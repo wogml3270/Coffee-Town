@@ -9,6 +9,7 @@ export type GameAction =
   | Readonly<{ type: "SELECT_ORDER"; orderId: string }>
   | Readonly<{ type: "BARISTA_ACTION"; actionId: BaristaActionId; recipe: BaristaRecipe }>
   | Readonly<{ type: "DISCARD_DRINK" }>
+  | Readonly<{ type: "MISTAKE"; penaltySec: number }>
   | Readonly<{ type: "SERVE_DRINK"; replacement: Order; recipe: BaristaRecipe; bonusGold?: number; bonusTimeSec?: number }>
   | Readonly<{ type: "HYDRATE_PROGRESS"; gold: number; xp: number; level: number }>
   | Readonly<{ type: "BUY_UPGRADE"; cost: number }>
@@ -69,6 +70,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     return order ? { ...state, preparation: startPreparation(order) } : state;
   }
   if (action.type === "DISCARD_DRINK") return { ...state, preparation: null };
+  if (action.type === "MISTAKE") return { ...state, remainingTimeSec: Math.max(0, state.remainingTimeSec - action.penaltySec) };
   if (action.type === "START") {
     return { ...state, phase: "playing", remainingTimeSec: 300 + (action.bonusTimeSec ?? 0) };
   }
