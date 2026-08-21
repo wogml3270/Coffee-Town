@@ -40,10 +40,9 @@ namespace CoffeeTown.Runtime
 
             var input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (input.sqrMagnitude > 1f) input.Normalize();
-            player.anchoredPosition += input * (MoveSpeed * Time.deltaTime);
-            player.anchoredPosition = new Vector2(
-                Mathf.Clamp(player.anchoredPosition.x, -820f, 820f),
-                Mathf.Clamp(player.anchoredPosition.y, -425f, 230f));
+            var candidate = player.anchoredPosition + input * (MoveSpeed * Time.deltaTime);
+            candidate = new Vector2(Mathf.Clamp(candidate.x, -760f, 760f), Mathf.Clamp(candidate.y, -365f, 205f));
+            if (IsWalkable(candidate)) player.anchoredPosition = candidate;
 
             if (input.sqrMagnitude > .01f && !shift.IsProcessing)
             {
@@ -69,6 +68,18 @@ namespace CoffeeTown.Runtime
             {
                 shift.TryUseStation(nearestStation, carriedItem);
             }
+        }
+
+        private static bool IsWalkable(Vector2 position)
+        {
+            // Counter collision zones match the authored 2.5D floor. The player can walk
+            // around every workstation, but not through counters or storage fixtures.
+            if (position.y > 170f && position.x > -470f && position.x < 590f) return false;
+            if (position.x > 390f && position.y > -245f && position.y < 175f) return false;
+            if (position.x > -280f && position.x < 190f && position.y > -125f && position.y < 55f) return false;
+            if (position.x < -585f && position.y < -80f) return false;
+            if (position.y < -315f && position.x > -520f && position.x < 260f) return false;
+            return true;
         }
 
         private void UpdateNearestStation()

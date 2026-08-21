@@ -17,8 +17,9 @@ namespace CoffeeTown.Runtime
         private int equipmentRows;
         private Image progressFill;
         private Image interactionArea;
+        private Text stationName;
 
-        public void Configure(StationId station, Text label, RawImage equipment = null, int column = 0, int columns = 1, int rows = 1, Image fill = null)
+        public void Configure(StationId station, Text label, RawImage equipment = null, int column = 0, int columns = 1, int rows = 1, Image fill = null, Text name = null)
         {
             Station = station;
             progressLabel = label;
@@ -28,6 +29,7 @@ namespace CoffeeTown.Runtime
             equipmentColumns = columns;
             equipmentRows = rows;
             progressFill = fill;
+            stationName = name;
             SetEquipmentState(0);
         }
 
@@ -35,8 +37,9 @@ namespace CoffeeTown.Runtime
         {
             if (interactionArea == null) return;
             interactionArea.color = nearby
-                ? new Color32(255, 222, 122, 78)
-                : new Color32(35, 22, 20, 8);
+                ? new Color32(255, 222, 122, 34)
+                : Color.clear;
+            if (stationName != null) stationName.gameObject.SetActive(nearby);
         }
 
         public void SetProgress(float normalized, bool timingZone = false)

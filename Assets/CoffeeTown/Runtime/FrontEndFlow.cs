@@ -46,6 +46,11 @@ namespace CoffeeTown.Runtime
         {
             yield return null;
             StartStage();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-playthrough") >= 0)
+            {
+                gameObject.AddComponent<QaPlaythroughDriver>().Begin(shift);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-capture") >= 0)
             {
                 yield return new WaitForSeconds(1f);

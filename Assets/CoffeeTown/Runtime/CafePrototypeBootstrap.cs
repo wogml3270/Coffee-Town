@@ -36,7 +36,7 @@ namespace CoffeeTown.Runtime
             animatedEquipmentAtlas = Resources.Load<Texture2D>("Art/Atlases/equipment-animation-v2");
             itemAtlas = Resources.Load<Texture2D>("Art/Atlases/item-atlas");
             characterAtlas = Resources.Load<Texture2D>("Art/Characters/barista-animation-v4");
-            var background = Resources.Load<Texture2D>("Art/Backgrounds/cafe-workbench");
+            var background = Resources.Load<Texture2D>("Art/Backgrounds/cafe-floor-v2");
 
             ConfigureTexture(equipmentAtlas);
             ConfigureTexture(animatedEquipmentAtlas);
@@ -59,20 +59,15 @@ namespace CoffeeTown.Runtime
             var timer = CreateText("75s", orderCard, new Vector2(270f, -28f), new Vector2(120f, 40f), 28, Coral, FontStyle.Bold);
             CreateText("주문 취소까지", orderCard, new Vector2(105f, -28f), new Vector2(190f, 30f), 17, Sage, FontStyle.Normal);
 
-            // Fixed cafe fixtures: back bar, central prep island, and a separate pickup counter.
-            CreatePanel("Back Bar Shadow", canvasRect, new Vector2(0f, 142f), new Vector2(1710f, 286f), new Color32(45, 27, 24, 220));
-            CreatePanel("Back Bar Worktop", canvasRect, new Vector2(0f, 38f), new Vector2(1710f, 42f), new Color32(173, 112, 72, 255));
-            CreatePanel("Prep Island", canvasRect, new Vector2(-130f, -180f), new Vector2(790f, 220f), new Color32(73, 43, 35, 142));
-            CreatePanel("Prep Island Edge", canvasRect, new Vector2(-130f, -273f), new Vector2(790f, 34f), new Color32(154, 92, 60, 175));
-            CreatePanel("Pickup Counter", canvasRect, new Vector2(650f, -195f), new Vector2(300f, 230f), new Color32(65, 39, 34, 150));
-
-            CreateStation(StationId.Grinder, "그라인더", new Vector2(-675f, 150f), animatedEquipmentAtlas, 0, 0, 8, 3, true);
-            CreateStation(StationId.EspressoMachine, "에스프레소 머신", new Vector2(-290f, 150f), animatedEquipmentAtlas, 1, 0, 8, 3, true);
-            CreateStation(StationId.HotWaterDispenser, "온수", new Vector2(105f, 150f), animatedEquipmentAtlas, 3, 0, 8, 3, true);
-            CreateStation(StationId.HotCupShelf, "컵 선반", new Vector2(500f, 150f), animatedEquipmentAtlas, 6, 0, 8, 3, true);
-            CreateStation(StationId.Portafilter, "포터필터", new Vector2(-330f, -155f), itemAtlas, 1, 0, 4, 3);
-            CreateStation(StationId.Tamper, "탬핑 매트", new Vector2(75f, -155f), equipmentAtlas, 2, 0, 4, 2);
-            CreateStation(StationId.ServeCounter, "픽업 벨", new Vector2(650f, -190f), animatedEquipmentAtlas, 7, 0, 8, 3, true);
+            // Stations live on the authored cafe surfaces. Their placement follows work zones,
+            // not the order of a recipe: coffee bar, prep island, utility corner and pickup.
+            CreateStation(StationId.Grinder, "그라인더", new Vector2(-350f, 252f), animatedEquipmentAtlas, 0, 0, 8, 3, true);
+            CreateStation(StationId.EspressoMachine, "에스프레소 머신", new Vector2(-35f, 255f), animatedEquipmentAtlas, 1, 0, 8, 3, true);
+            CreateStation(StationId.HotCupShelf, "컵 선반", new Vector2(315f, 268f), animatedEquipmentAtlas, 6, 0, 8, 3, true);
+            CreateStation(StationId.HotWaterDispenser, "온수", new Vector2(515f, 70f), animatedEquipmentAtlas, 3, 0, 8, 3, true);
+            CreateStation(StationId.Portafilter, "포터필터", new Vector2(-125f, -60f), itemAtlas, 1, 0, 4, 3);
+            CreateStation(StationId.Tamper, "탬핑 매트", new Vector2(95f, -76f), equipmentAtlas, 2, 0, 4, 2);
+            CreateStation(StationId.ServeCounter, "픽업 벨", new Vector2(535f, -260f), animatedEquipmentAtlas, 7, 0, 8, 3, true);
 
             var statusPanel = CreatePanel("Context Prompt", canvasRect, new Vector2(0f, -454f), new Vector2(760f, 64f), new Color32(31, 22, 22, 235));
             var status = CreateText("가까운 설비로 이동한 뒤  SPACE", statusPanel, Vector2.zero, new Vector2(710f, 42f), 20, Cream, FontStyle.Bold);
@@ -80,7 +75,7 @@ namespace CoffeeTown.Runtime
             RawImage character = null;
             if (characterAtlas != null)
             {
-                character = CreateRawImage("Barista", canvasRect, new Vector2(-720f, -270f), new Vector2(144f, 192f), characterAtlas, AtlasUv(0, 0, 4, 2));
+                character = CreateRawImage("Barista", canvasRect, new Vector2(-570f, -210f), new Vector2(144f, 192f), characterAtlas, AtlasUv(0, 0, 4, 2));
                 character.raycastTarget = false;
                 var player = character.gameObject.AddComponent<AtlasAnimationPlayer>();
                 player.Configure(character, 4, 2, 0, 6f);
@@ -131,20 +126,20 @@ namespace CoffeeTown.Runtime
 
         private void CreateStation(StationId id, string label, Vector2 position, Texture texture, int column, int row, int columns, int rows, bool animatedStates = false)
         {
-            var target = CreatePanel(id.ToString(), canvasRect, position, new Vector2(245f, 190f), new Color32(35, 22, 20, 8));
-            var equipment = CreateRawImage("Equipment", target, new Vector2(0f, 8f), new Vector2(205f, 148f), texture, AtlasUv(column, row, columns, rows));
-            CreatePanel("Label Shade", target, new Vector2(0f, -72f), new Vector2(205f, 32f), new Color32(40, 27, 25, 205));
-            CreateText(label, target, new Vector2(0f, -72f), new Vector2(190f, 28f), 16, Cream, FontStyle.Bold);
-            var progressTrack = CreatePanel("Timing Track", target, new Vector2(0f, 76f), new Vector2(205f, 16f), new Color32(32, 25, 25, 230));
-            var fillRect = CreatePanel("Timing Fill", progressTrack, Vector2.zero, new Vector2(195f, 8f), new Color32(232, 156, 79, 255));
+            var target = CreatePanel(id.ToString(), canvasRect, position, new Vector2(205f, 170f), Color.clear);
+            var equipment = CreateRawImage("Equipment", target, new Vector2(0f, 4f), new Vector2(180f, 132f), texture, AtlasUv(column, row, columns, rows));
+            var stationName = CreateText(label, target, new Vector2(0f, -66f), new Vector2(184f, 30f), 15, Cream, FontStyle.Bold);
+            stationName.gameObject.SetActive(false);
+            var progressTrack = CreatePanel("Timing Track", target, new Vector2(0f, 70f), new Vector2(184f, 14f), new Color32(32, 25, 25, 230));
+            var fillRect = CreatePanel("Timing Fill", progressTrack, Vector2.zero, new Vector2(174f, 7f), new Color32(232, 156, 79, 255));
             var fill = fillRect.GetComponent<Image>();
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = 0;
             fill.fillAmount = 0f;
             progressTrack.gameObject.SetActive(false);
-            var progress = CreateText(string.Empty, target, new Vector2(0f, 54f), new Vector2(130f, 30f), 19, Color.white, FontStyle.Bold);
-            target.gameObject.AddComponent<StationView>().Configure(id, progress, animatedStates ? equipment : null, column, columns, rows, fill);
+            var progress = CreateText(string.Empty, target, new Vector2(0f, 50f), new Vector2(130f, 28f), 18, Color.white, FontStyle.Bold);
+            target.gameObject.AddComponent<StationView>().Configure(id, progress, animatedStates ? equipment : null, column, columns, rows, fill, stationName);
         }
 
         private static void CreateBackgroundCamera()
