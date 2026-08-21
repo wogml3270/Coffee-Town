@@ -27,6 +27,7 @@ namespace CoffeeTown.Runtime
         private IEnumerator PlayOrder(ShiftController shift)
         {
             yield return new WaitForSeconds(.5f);
+            ValidateCollisionMap();
             var item = GameObject.Find("Work Item")?.GetComponent<RectTransform>();
             var player = GameObject.Find("Barista")?.GetComponent<RectTransform>();
             if (item == null || player == null)
@@ -63,6 +64,36 @@ namespace CoffeeTown.Runtime
             ScreenCapture.CaptureScreenshot("/private/tmp/coffee-town-playthrough.png");
             yield return new WaitForSeconds(1f);
             Application.Quit();
+        }
+
+        private static void ValidateCollisionMap()
+        {
+            var blocked = new[]
+            {
+                new Vector2(-820f, 0f),  // left wall
+                new Vector2(0f, 180f),   // rear counter
+                new Vector2(0f, 0f),     // prep island
+                new Vector2(500f, 0f),   // right service counter
+                new Vector2(0f, -340f)   // lower storage
+            };
+            var open = new[]
+            {
+                new Vector2(-520f, -210f),
+                new Vector2(-350f, 105f),
+                new Vector2(300f, -180f),
+                new Vector2(330f, -260f)
+            };
+            foreach (var point in blocked)
+            {
+                if (PlayerBaristaController.IsWalkable(point))
+                    Debug.LogError($"[CoffeeTown.QA] Collision leak at {point}");
+            }
+            foreach (var point in open)
+            {
+                if (!PlayerBaristaController.IsWalkable(point))
+                    Debug.LogError($"[CoffeeTown.QA] Walkable route blocked at {point}");
+            }
+            Debug.Log("[CoffeeTown.QA] Wall and counter collision samples validated.");
         }
 
         private static IEnumerator MoveAlongRoute(RectTransform player, StationId station)

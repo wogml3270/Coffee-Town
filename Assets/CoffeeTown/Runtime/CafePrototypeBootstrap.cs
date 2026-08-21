@@ -75,7 +75,7 @@ namespace CoffeeTown.Runtime
             RawImage character = null;
             if (characterAtlas != null)
             {
-                character = CreateRawImage("Barista", canvasRect, new Vector2(-570f, -210f), new Vector2(144f, 192f), characterAtlas, AtlasUv(0, 0, 4, 2));
+                character = CreateRawImage("Barista", canvasRect, new Vector2(-520f, -210f), new Vector2(144f, 192f), characterAtlas, AtlasUv(0, 0, 4, 2));
                 character.raycastTarget = false;
                 var player = character.gameObject.AddComponent<AtlasAnimationPlayer>();
                 player.Configure(character, 4, 2, 0, 6f);

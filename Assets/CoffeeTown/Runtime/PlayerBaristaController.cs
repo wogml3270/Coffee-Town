@@ -15,6 +15,19 @@ namespace CoffeeTown.Runtime
         private AtlasAnimationPlayer animationPlayer;
         private StationView nearestStation;
 
+        // Inset walkable floor outline. Coordinates follow the authored cafe-floor-v2 map
+        // and use the barista's feet as the collision point, keeping the sprite away from walls.
+        private static readonly Vector2[] WalkableFloor =
+        {
+            new Vector2(-790f, 190f),
+            new Vector2(690f, 190f),
+            new Vector2(735f, 105f),
+            new Vector2(735f, -285f),
+            new Vector2(620f, -365f),
+            new Vector2(-690f, -365f),
+            new Vector2(-790f, -255f)
+        };
+
         public void Configure(ShiftController controller, RectTransform character, RectTransform item, RectTransform area)
         {
             shift = controller;
@@ -40,9 +53,8 @@ namespace CoffeeTown.Runtime
 
             var input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (input.sqrMagnitude > 1f) input.Normalize();
-            var candidate = player.anchoredPosition + input * (MoveSpeed * Time.deltaTime);
-            candidate = new Vector2(Mathf.Clamp(candidate.x, -760f, 760f), Mathf.Clamp(candidate.y, -365f, 205f));
-            if (IsWalkable(candidate)) player.anchoredPosition = candidate;
+            var delta = input * (MoveSpeed * Time.deltaTime);
+            player.anchoredPosition = ResolveMovement(player.anchoredPosition, delta);
 
             if (input.sqrMagnitude > .01f && !shift.IsProcessing)
             {
@@ -70,16 +82,48 @@ namespace CoffeeTown.Runtime
             }
         }
 
-        private static bool IsWalkable(Vector2 position)
+        private static Vector2 ResolveMovement(Vector2 current, Vector2 delta)
         {
-            // Counter collision zones match the authored 2.5D floor. The player can walk
-            // around every workstation, but not through counters or storage fixtures.
-            if (position.y > 170f && position.x > -470f && position.x < 590f) return false;
-            if (position.x > 390f && position.y > -245f && position.y < 175f) return false;
-            if (position.x > -280f && position.x < 190f && position.y > -125f && position.y < 55f) return false;
-            if (position.x < -585f && position.y < -80f) return false;
-            if (position.y < -315f && position.x > -520f && position.x < 260f) return false;
+            var combined = current + delta;
+            if (IsWalkable(combined)) return combined;
+
+            // Axis fallback gives natural wall sliding instead of freezing diagonal movement.
+            var horizontal = current + new Vector2(delta.x, 0f);
+            if (IsWalkable(horizontal)) current = horizontal;
+            var vertical = current + new Vector2(0f, delta.y);
+            if (IsWalkable(vertical)) current = vertical;
+            return current;
+        }
+
+        internal static bool IsWalkable(Vector2 position)
+        {
+            if (!IsInsidePolygon(position, WalkableFloor)) return false;
+
+            // Solid architecture and furniture, expanded slightly for the character's feet.
+            if (Inside(position, -485f, 600f, 155f, 220f)) return false;  // rear L-counter
+            if (Inside(position, 375f, 625f, -245f, 180f)) return false;  // right service counter
+            if (Inside(position, -300f, 205f, -130f, 65f)) return false;  // central prep island
+            if (Inside(position, -805f, -570f, -285f, -65f)) return false; // left storage wall
+            if (Inside(position, -535f, 275f, -390f, -305f)) return false; // lower ingredient shelf
+            if (Inside(position, 405f, 660f, -365f, -255f)) return false;  // pickup counter front
             return true;
+        }
+
+        private static bool Inside(Vector2 point, float minX, float maxX, float minY, float maxY) =>
+            point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY;
+
+        private static bool IsInsidePolygon(Vector2 point, Vector2[] polygon)
+        {
+            var inside = false;
+            for (int current = 0, previous = polygon.Length - 1; current < polygon.Length; previous = current++)
+            {
+                var a = polygon[current];
+                var b = polygon[previous];
+                var crosses = (a.y > point.y) != (b.y > point.y)
+                    && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x;
+                if (crosses) inside = !inside;
+            }
+            return inside;
         }
 
         private void UpdateNearestStation()
