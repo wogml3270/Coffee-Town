@@ -47,10 +47,14 @@ namespace CoffeeTown.Runtime
 
             if (input.sqrMagnitude > .01f && !shift.IsProcessing)
             {
-                animationPlayer?.SetRow(1);
+                animationPlayer?.SetClip(0, 1, 2);
                 var scale = player.localScale;
                 scale.x = Mathf.Abs(scale.x) * (input.x < -.01f ? -1f : 1f);
                 player.localScale = scale;
+            }
+            else if (!shift.IsProcessing)
+            {
+                animationPlayer?.SetClip(0, 0, 1);
             }
 
             if (!shift.IsProcessing && carriedItem != null)

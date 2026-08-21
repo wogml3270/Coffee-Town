@@ -35,7 +35,7 @@ namespace CoffeeTown.Runtime
             equipmentAtlas = Resources.Load<Texture2D>("Art/Atlases/equipment-atlas");
             animatedEquipmentAtlas = Resources.Load<Texture2D>("Art/Atlases/equipment-animation-v2");
             itemAtlas = Resources.Load<Texture2D>("Art/Atlases/item-atlas");
-            characterAtlas = Resources.Load<Texture2D>("Art/Characters/barista-animation-v3");
+            characterAtlas = Resources.Load<Texture2D>("Art/Characters/barista-animation-v4");
             var background = Resources.Load<Texture2D>("Art/Backgrounds/cafe-workbench");
 
             ConfigureTexture(equipmentAtlas);
@@ -47,12 +47,12 @@ namespace CoffeeTown.Runtime
             CreateCanvas();
 
             CreateRawImage("Cafe Background", canvasRect, Vector2.zero, new Vector2(1920f, 1080f), background, new Rect(0f, 0f, 1f, 1f));
-            CreatePanel("Top Shade", canvasRect, new Vector2(0f, 440f), new Vector2(1920f, 200f), new Color32(31, 22, 22, 220));
+            CreatePanel("Top Shade", canvasRect, new Vector2(0f, 462f), new Vector2(1920f, 156f), new Color32(31, 22, 22, 220));
 
-            CreateText("COFFEE TOWN", canvasRect, new Vector2(0f, 500f), new Vector2(700f, 70f), 54, Cream, FontStyle.Bold);
-            var level = CreateText("CAFE Lv.1  ·  XP 0/100", canvasRect, new Vector2(-650f, 450f), new Vector2(480f, 52f), 27, Color.white, FontStyle.Bold);
-            var timer = CreateText("75s", canvasRect, new Vector2(0f, 450f), new Vector2(180f, 58f), 34, Color.white, FontStyle.Bold);
-            var gold = CreateText("150 G", canvasRect, new Vector2(650f, 450f), new Vector2(300f, 52f), 30, Cream, FontStyle.Bold);
+            CreateText("COFFEE TOWN", canvasRect, new Vector2(-770f, 500f), new Vector2(320f, 46f), 28, Cream, FontStyle.Bold);
+            var level = CreateText("CAFE Lv.1  ·  XP 0/100", canvasRect, new Vector2(-660f, 450f), new Vector2(430f, 42f), 23, Color.white, FontStyle.Bold);
+            var timer = CreateText("75s", canvasRect, new Vector2(0f, 472f), new Vector2(180f, 58f), 34, Color.white, FontStyle.Bold);
+            var gold = CreateText("150 G", canvasRect, new Vector2(610f, 472f), new Vector2(220f, 46f), 25, Cream, FontStyle.Bold);
 
             CreatePanel("Order Card", canvasRect, new Vector2(0f, 342f), new Vector2(830f, 112f), new Color32(255, 245, 225, 238));
             CreateText("ORDER 01", canvasRect, new Vector2(-275f, 362f), new Vector2(220f, 42f), 24, Coral, FontStyle.Bold);
@@ -70,9 +70,11 @@ namespace CoffeeTown.Runtime
             RawImage character = null;
             if (characterAtlas != null)
             {
-                character = CreateRawImage("Barista", canvasRect, new Vector2(-650f, -335f), new Vector2(300f, 300f), characterAtlas, AtlasUv(0, 0, 6, 4));
+                character = CreateRawImage("Barista", canvasRect, new Vector2(-650f, -335f), new Vector2(168f, 224f), characterAtlas, AtlasUv(0, 0, 4, 2));
                 character.raycastTarget = false;
-                character.gameObject.AddComponent<AtlasAnimationPlayer>().Configure(character, 6, 4, 0, 5f);
+                var player = character.gameObject.AddComponent<AtlasAnimationPlayer>();
+                player.Configure(character, 4, 2, 0, 6f);
+                player.SetClip(0, 0, 1);
             }
 
             CreatePanel("Tray", canvasRect, new Vector2(0f, -420f), new Vector2(370f, 190f), new Color32(40, 29, 26, 225));
@@ -81,6 +83,8 @@ namespace CoffeeTown.Runtime
 
             var exitButton = CreateButton("Exit Shift", canvasRect, new Vector2(-790f, -448f), new Vector2(260f, 70f), new Color32(97, 68, 64, 255));
             CreateText("영업 포기", exitButton, Vector2.zero, new Vector2(230f, 55f), 21, Color.white, FontStyle.Bold);
+            var settingsButton = CreateButton("Settings", canvasRect, new Vector2(800f, 472f), new Vector2(160f, 58f), new Color32(43, 35, 37, 230));
+            CreateText("설정", settingsButton, Vector2.zero, new Vector2(130f, 44f), 20, Cream, FontStyle.Bold);
             CreateText("WASD 이동  ·  SPACE 상호작용 / 타이밍", canvasRect, new Vector2(620f, -448f), new Vector2(520f, 60f), 20, Cream, FontStyle.Bold);
 
             var controller = gameObject.AddComponent<ShiftController>();
@@ -96,6 +100,7 @@ namespace CoffeeTown.Runtime
             var flow = gameObject.AddComponent<FrontEndFlow>();
             flow.Configure(gameCanvas, controller, interfaceFont, background);
             exitButton.GetComponent<Button>().onClick.AddListener(flow.ExitShift);
+            settingsButton.GetComponent<Button>().onClick.AddListener(flow.OpenSettingsFromGame);
         }
 
         private void CreateCanvas()

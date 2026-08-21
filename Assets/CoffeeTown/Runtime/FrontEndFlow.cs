@@ -22,6 +22,7 @@ namespace CoffeeTown.Runtime
         private SupabaseAuthService auth;
         private Texture background;
         private string notice = string.Empty;
+        private bool settingsOpenedInGame;
 
         public void Configure(Canvas gameplayCanvas, ShiftController controller, Font interfaceFont, Texture backgroundTexture)
         {
@@ -85,6 +86,7 @@ namespace CoffeeTown.Runtime
             Button("카페 문 열기 · 게스트 체험", new Vector2(0, -300), new Vector2(620, 86), Coral, ShowHub);
             Button("카카오 로그인", new Vector2(-210, -410), new Vector2(380, 66), new Color32(254, 229, 0, 255), () => StartAuth("kakao"), Ink);
             Button("Google 로그인", new Vector2(210, -410), new Vector2(380, 66), Color.white, () => StartAuth("google"), Ink);
+            Button("설정", new Vector2(720, -455), new Vector2(210, 58), new Color32(74, 61, 64, 245), ShowSettings);
             Label(string.IsNullOrEmpty(notice) ? "로그인하면 성장 데이터와 상점 구매가 저장됩니다" : notice,
                 new Vector2(0, -485), new Vector2(760, 45), 18, Cream, FontStyle.Normal);
         }
@@ -102,6 +104,7 @@ namespace CoffeeTown.Runtime
             Button("OPEN · 영업 준비", new Vector2(-555, -75), new Vector2(430, 76), Coral, ShowStages);
             Button("설비 작업실", new Vector2(520, 100), new Vector2(390, 86), Sage, ShowShop);
             Button("바리스타 기록", new Vector2(520, -20), new Vector2(390, 76), new Color32(101, 78, 71, 255), ShowProfile);
+            Button("설정", new Vector2(820, 475), new Vector2(170, 54), new Color32(74, 61, 64, 245), ShowSettings);
             Label("CHAPTER 1 · 동네 카페의 아침", new Vector2(500, -125), new Vector2(500, 42), 22, Cream, FontStyle.Bold);
             if (!auth.IsSignedIn) Button("진행 저장 연결", new Vector2(520, -215), new Vector2(390, 60), Cream, ShowTitle, Ink);
         }
@@ -127,9 +130,83 @@ namespace CoffeeTown.Runtime
 
         private void StartStage()
         {
+            Time.timeScale = 1f;
             menuCanvas.gameObject.SetActive(false);
             gameCanvas.gameObject.SetActive(true);
             shift.BeginShift();
+        }
+
+        public void OpenSettingsFromGame()
+        {
+            settingsOpenedInGame = true;
+            Time.timeScale = 0f;
+            ShowSettings();
+        }
+
+        private void ShowSettings()
+        {
+            var fromGame = settingsOpenedInGame;
+            ResetScreen();
+            AddBackdrop();
+            Panel(Vector2.zero, new Vector2(820, 780), new Color32(35, 25, 29, 248));
+            Label("SOUND SETTINGS", new Vector2(0, 300), new Vector2(650, 64), 42, Cream, FontStyle.Bold);
+            Label("배경 음악", new Vector2(-245, 185), new Vector2(240, 46), 25, Color.white, FontStyle.Bold);
+            AddVolumeSlider(new Vector2(80, 185), GameAudio.Instance != null ? GameAudio.Instance.MusicVolume : .45f,
+                value => GameAudio.Instance?.SetMusicVolume(value));
+            AddMuteButton(new Vector2(285, 185), true);
+            Label("효과음", new Vector2(-245, 55), new Vector2(240, 46), 25, Color.white, FontStyle.Bold);
+            AddVolumeSlider(new Vector2(80, 55), GameAudio.Instance != null ? GameAudio.Instance.EffectsVolume : .75f,
+                value => GameAudio.Instance?.SetEffectsVolume(value));
+            AddMuteButton(new Vector2(285, 55), false);
+            Label("설정은 즉시 적용되고 기기에 저장됩니다", new Vector2(0, -85), new Vector2(650, 40), 19, new Color32(206, 190, 180, 255), FontStyle.Normal);
+            Button(fromGame ? "영업 계속하기" : "돌아가기", new Vector2(0, -260), new Vector2(440, 72), Coral, () => CloseSettings(fromGame));
+        }
+
+        private void AddVolumeSlider(Vector2 position, float value, UnityEngine.Events.UnityAction<float> changed)
+        {
+            var sliderObject = new GameObject("Volume Slider", typeof(RectTransform), typeof(Slider));
+            var slider = sliderObject.GetComponent<Slider>();
+            Rect(slider.GetComponent<RectTransform>(), position, new Vector2(390, 44));
+            var track = new GameObject("Track", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            track.rectTransform.SetParent(slider.transform, false);
+            track.rectTransform.anchorMin = new Vector2(0, .35f); track.rectTransform.anchorMax = new Vector2(1, .65f);
+            track.rectTransform.offsetMin = track.rectTransform.offsetMax = Vector2.zero;
+            track.color = new Color32(89, 73, 75, 255);
+            var fillArea = new GameObject("Fill Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            fillArea.SetParent(slider.transform, false); fillArea.anchorMin = Vector2.zero; fillArea.anchorMax = Vector2.one;
+            fillArea.offsetMin = new Vector2(10, 0); fillArea.offsetMax = new Vector2(-10, 0);
+            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            fill.rectTransform.SetParent(fillArea, false); fill.color = Coral;
+            var handleArea = new GameObject("Handle Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            handleArea.SetParent(slider.transform, false); handleArea.anchorMin = Vector2.zero; handleArea.anchorMax = Vector2.one;
+            handleArea.offsetMin = new Vector2(10, 0); handleArea.offsetMax = new Vector2(-10, 0);
+            var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            handle.rectTransform.SetParent(handleArea, false); handle.rectTransform.sizeDelta = new Vector2(30, 48); handle.color = Cream;
+            slider.fillRect = fill.rectTransform; slider.handleRect = handle.rectTransform; slider.targetGraphic = handle;
+            slider.minValue = 0f; slider.maxValue = 1f; slider.value = value; slider.onValueChanged.AddListener(changed);
+        }
+
+        private void AddMuteButton(Vector2 position, bool music)
+        {
+            var muted = music ? GameAudio.Instance != null && GameAudio.Instance.MusicMuted : GameAudio.Instance != null && GameAudio.Instance.EffectsMuted;
+            Button(muted ? "켜기" : "끄기", position, new Vector2(130, 56), muted ? Sage : new Color32(101, 78, 71, 255), () => {
+                if (music) GameAudio.Instance?.SetMusicMuted(!GameAudio.Instance.MusicMuted);
+                else GameAudio.Instance?.SetEffectsMuted(!GameAudio.Instance.EffectsMuted);
+                ShowSettings();
+            });
+        }
+
+        private void CloseSettings(bool returnToGame)
+        {
+            settingsOpenedInGame = false;
+            Time.timeScale = 1f;
+            if (returnToGame)
+            {
+                menuCanvas.gameObject.SetActive(false);
+                gameCanvas.gameObject.SetActive(true);
+                return;
+            }
+            ShowHub();
         }
 
         private void ShowResult(bool success, int gold, int experience)

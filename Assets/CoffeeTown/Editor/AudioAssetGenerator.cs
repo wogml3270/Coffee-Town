@@ -24,14 +24,25 @@ namespace CoffeeTown.Editor
 
         private static float CafeLoop(float time, float duration)
         {
-            var notes = new[] { 261.63f, 329.63f, 392f, 493.88f, 293.66f, 349.23f, 440f, 523.25f };
-            var step = Mathf.FloorToInt(time * 2f) % notes.Length;
-            var beat = time % .5f;
-            var padRoot = time < 8f ? 130.81f : 146.83f;
-            var melody = Triangle(time, notes[step]) * Mathf.Exp(-beat * 5f) * .22f;
-            var pad = Sine(time, padRoot) * .08f + Sine(time, padRoot * 1.5f) * .05f;
-            var tick = Noise(time, step * 97 + 7) * Mathf.Exp(-beat * 25f) * .035f;
-            return (melody + pad + tick) * FadeEdges(time, duration, .08f);
+            // Warm, toy-piano cafe loop in C major. Keep the register bright and avoid
+            // sustained low drones, which made the previous loop feel ominous.
+            var melodyNotes = new[]
+            {
+                523.25f, 659.25f, 783.99f, 659.25f,
+                587.33f, 698.46f, 880f, 698.46f,
+                659.25f, 783.99f, 987.77f, 783.99f,
+                587.33f, 659.25f, 783.99f, 523.25f
+            };
+            var chordRoots = new[] { 261.63f, 349.23f, 220f, 392f };
+            var eighth = time % .5f;
+            var melodyStep = Mathf.FloorToInt(time * 2f) % melodyNotes.Length;
+            var bar = Mathf.FloorToInt(time / 4f) % chordRoots.Length;
+            var root = chordRoots[bar];
+            var melody = Triangle(time, melodyNotes[melodyStep]) * Mathf.Exp(-eighth * 6.5f) * .19f;
+            var chordPulse = (Sine(time, root) + Sine(time, root * 1.25f) * .5f + Sine(time, root * 1.5f) * .4f)
+                             * Mathf.Exp(-(time % 1f) * 4.5f) * .045f;
+            var shaker = Noise(time, melodyStep * 131 + 11) * Mathf.Exp(-(time % .25f) * 34f) * .018f;
+            return (melody + chordPulse + shaker) * FadeEdges(time, duration, .08f);
         }
 
         private static float Perfect(float time, float duration)

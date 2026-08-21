@@ -158,7 +158,7 @@ namespace CoffeeTown.Runtime
             IsProcessing = false;
             HasStarted = true;
             RefreshAll("영업 시작 · 그라인더 앞으로 이동해 SPACE를 누르세요");
-            baristaAnimation?.SetRow(0);
+            baristaAnimation?.SetClip(0, 0, 1);
             GameAudio.Instance?.Play("shift-open");
         }
 
@@ -199,7 +199,7 @@ namespace CoffeeTown.Runtime
         private IEnumerator Process(StationView station, RectTransform itemTransform, StationResult result)
         {
             IsProcessing = true;
-            baristaAnimation?.SetRow(2);
+            baristaAnimation?.SetClip(1, 0, 2);
             GameAudio.Instance?.Play("station-start", 1f + UnityEngine.Random.Range(-.04f, .04f));
             activeStation = station;
             timingProgress = 0f;
@@ -226,7 +226,7 @@ namespace CoffeeTown.Runtime
                 state.Mistakes + (timingScore < .7f ? 1 : 0));
             IsProcessing = false;
             activeStation = null;
-            baristaAnimation?.SetRow(state.Kind == WorkItemKind.Served ? 3 : 1);
+            baristaAnimation?.SetClip(state.Kind == WorkItemKind.Served ? 1 : 0, state.Kind == WorkItemKind.Served ? 3 : 3, 1);
             GameAudio.Instance?.Play(perfect ? "perfect" : "station-complete", perfect ? 1.08f : 1f);
             RefreshAll(perfect ? $"PERFECT · 콤보 {combo} · {result.Message}" : $"품질 {Mathf.RoundToInt(state.Quality * 100f)}% · {result.Message}");
 
@@ -253,7 +253,7 @@ namespace CoffeeTown.Runtime
                 }
 
                 state = WorkItemState.NewOrder;
-                baristaAnimation?.SetRow(0);
+                baristaAnimation?.SetClip(0, 0, 1);
                 itemTransform.anchoredPosition = new Vector2(0f, -410f);
                 RefreshAll($"다음 주문 · 따뜻한 아메리카노 ({ordersServed + 1}/{TargetOrders})");
             }
