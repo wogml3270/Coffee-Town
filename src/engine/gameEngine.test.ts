@@ -48,4 +48,15 @@ describe("game core loop", () => {
     const ended = gameReducer(oneSecond, { type: "TICK" });
     expect(ended).toMatchObject({ remainingTimeSec: 0, phase: "ended" });
   });
+
+  it("abandons a shift and restores the starting rewards", () => {
+    const earned = { ...state, gold: 510, xp: 80, level: 2 };
+    expect(gameReducer(earned, { type: "ABANDON_SESSION", gold: 10, xp: 0, level: 1 })).toMatchObject({
+      phase: "start",
+      gold: 10,
+      xp: 0,
+      level: 1,
+      preparation: null,
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { BaristaCounter } from "./components/BaristaCounter";
+import { SequentialBaristaCounter } from "./components/SequentialBaristaCounter";
 import { CafeHub } from "./components/CafeHub";
 import type { UpgradeDefinition } from "./components/CafeHub";
 import { LoginModal } from "./components/LoginModal";
@@ -7,7 +7,7 @@ import { StartScreen } from "./components/StartScreen";
 import { gameReducer } from "./engine/gameEngine";
 import { ensureGuestSession, signOut, subscribeToAuth, toAuthUser } from "./services/authService";
 import type { AuthUser } from "./services/authService";
-import { createGameSession, syncGameSession } from "./services/gameSessionService";
+import { abandonGameSession, createGameSession, syncGameSession } from "./services/gameSessionService";
 import { subscribeToProgress } from "./services/realtimeService";
 import { loadPlayerProgress, persistPlayerProgress, persistUpgrade } from "./services/progressionService";
 import { isSupabaseConfigured } from "./services/supabaseService";
@@ -43,6 +43,12 @@ export const App = () => {
   const sequence = useRef(3);
   const sessionId = useRef<string | null>(null);
   const sessionCreating = useRef(false);
+  const sessionStart = useRef({ gold: 0, xp: 0, level: 1 });
+  const startShift = (bonusTimeSec = 0) => {
+    sessionStart.current = { gold: state.gold, xp: state.xp, level: state.level };
+    sessionId.current = null;
+    dispatch({ type: "START", bonusTimeSec });
+  };
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -97,7 +103,7 @@ export const App = () => {
     }
   }, [state]);
   useEffect(() => { if (state.phase !== "playing") return; const id = window.setInterval(() => dispatch({ type: "TICK" }), 1000); return () => window.clearInterval(id); }, [state.phase]);
-  if (state.phase === "start" && authUser && !authUser.isAnonymous) return <CafeHub user={authUser} gold={state.gold} xp={state.xp} level={state.level} upgrades={upgrades} upgradeDefinitions={upgradeDefinitions} onStart={() => dispatch({ type: "START", bonusTimeSec: (upgrades.inventory_storage ?? 0) * 10 })} onBuyUpgrade={async (upgrade) => {
+  if (state.phase === "start" && authUser && !authUser.isAnonymous) return <CafeHub user={authUser} gold={state.gold} xp={state.xp} level={state.level} upgrades={upgrades} upgradeDefinitions={upgradeDefinitions} onStart={() => startShift((upgrades.inventory_storage ?? 0) * 10)} onBuyUpgrade={async (upgrade) => {
     const currentLevel = upgrades[upgrade.id] ?? 0;
     const cost = Math.round(upgrade.baseCost * 1.7 ** currentLevel);
     if (!userId || state.gold < cost || currentLevel >= upgrade.maxLevel || state.level < upgrade.unlockLevel) throw new Error("업그레이드 조건을 충족하지 못했습니다.");
@@ -107,7 +113,7 @@ export const App = () => {
     setUpgrades((current) => ({ ...current, [upgrade.id]: nextLevel }));
     dispatch({ type: "BUY_UPGRADE", cost });
   }} onSignOut={signOut}/>;
-  if (state.phase === "start") return <StartScreen authReady={authReady && progressReady} currentUser={authUser} onPlayerStart={() => dispatch({ type: "START" })} onGuestStart={async () => {
+  if (state.phase === "start") return <StartScreen authReady={authReady && progressReady} currentUser={authUser} onPlayerStart={() => startShift()} onGuestStart={async () => {
     if (isSupabaseConfigured()) {
       try {
         const session = await ensureGuestSession();
@@ -117,8 +123,8 @@ export const App = () => {
         if (!message.toLowerCase().includes("anonymous sign-ins are disabled")) throw error;
       }
     }
-    dispatch({ type: "START" });
+    startShift();
   }}/>;
   if (state.phase === "ended") return <main className="animate-screen-in grid min-h-dvh place-items-center bg-[#F8F5F0] px-5 text-center text-[#293A33]"><section className="animate-rise w-full max-w-sm"><p className="text-xs font-bold tracking-[.2em] text-[#789180]">SHIFT COMPLETE</p><h1 className="mt-2 text-4xl font-black">영업 종료</h1><div className="mt-6 grid grid-cols-3 gap-2"><div className="rounded-2xl bg-white p-4"><p className="text-xl font-black">{state.gold}</p><p className="text-[10px] font-bold text-[#7D8982]">GOLD</p></div><div className="rounded-2xl bg-white p-4"><p className="text-xl font-black">{state.xp}</p><p className="text-[10px] font-bold text-[#7D8982]">XP</p></div><div className="rounded-2xl bg-white p-4"><p className="text-xl font-black">{state.level}</p><p className="text-[10px] font-bold text-[#7D8982]">LEVEL</p></div></div>{authUser && !authUser.isAnonymous ? <button className="ui-button mt-7 min-h-14 w-full rounded-2xl bg-[#355E4D] px-8 font-bold text-white" onClick={() => { if (userId) void persistPlayerProgress(userId, { gold: state.gold, xp: state.xp, level: state.level }); dispatch({ type: "RETURN_HOME" }); }} type="button">카페 홈으로</button> : <><p className="mt-5 text-sm leading-6 text-[#6F7B75]">로그인하면 카페 성장과 레시피를 저장하고<br/>계속 성장시킬 수 있어요.</p><button className="ui-button mt-5 min-h-14 w-full rounded-2xl bg-[#355E4D] px-8 font-bold text-white" onClick={() => setLoginOpen(true)} type="button">로그인하고 이어하기</button></>}<button className="ui-button mt-3 min-h-12 w-full rounded-2xl border border-[#D8D8D2] bg-white px-8 font-bold" onClick={() => window.location.reload()} type="button">처음 화면으로</button></section><LoginModal onClose={() => setLoginOpen(false)} open={loginOpen}/></main>;
-  return <><BaristaCounter currentUser={authUser} recipes={baristaRecipes} state={state} onSelectOrder={(orderId) => dispatch({ type: "SELECT_ORDER", orderId })} onAction={(actionId, recipe) => { if (!state.preparation || recipe.steps[state.preparation.completedSteps.length] !== actionId) return false; dispatch({ type: "BARISTA_ACTION", actionId, recipe }); return true; }} onDiscard={() => dispatch({ type: "DISCARD_DRINK" })} onServe={(recipe) => { if (!state.preparation) return false; const order = state.orders.find((candidate) => candidate.id === state.preparation?.orderId); if (!order) return false; const usesCoffee = recipe.steps.includes("coffee_beans"); const usesSteam = recipe.steps.includes("steam"); const equipmentBonus = (usesCoffee ? (upgrades.grinder_speed ?? 0) * 0.03 + (upgrades.espresso_speed ?? 0) * 0.04 : 0) + (usesSteam ? (upgrades.steam_speed ?? 0) * 0.04 : 0) + (upgrades.tip_bonus ?? 0) * 0.05; dispatch({ type: "SERVE_DRINK", recipe, replacement: makeOrder(sequence.current++, state.level), bonusGold: Math.round(order.reward * equipmentBonus), bonusTimeSec: (upgrades.guest_patience ?? 0) * 2 }); return true; }} onLoginRequest={() => setLoginOpen(true)}/><LoginModal mode={authUser?.isAnonymous ? "link" : "sign-in"} onClose={() => setLoginOpen(false)} open={loginOpen}/></>;
+  return <><SequentialBaristaCounter currentUser={authUser} recipes={baristaRecipes} state={state} stationLevels={upgrades} onSelectOrder={(orderId) => dispatch({ type: "SELECT_ORDER", orderId })} onAction={(actionId, recipe) => { if (!state.preparation || recipe.steps[state.preparation.completedSteps.length] !== actionId) return false; dispatch({ type: "BARISTA_ACTION", actionId, recipe }); return true; }} onServe={(recipe) => { if (!state.preparation) return false; const order = state.orders.find((candidate) => candidate.id === state.preparation?.orderId); if (!order) return false; const usesCoffee = recipe.steps.includes("coffee_beans"); const usesSteam = recipe.steps.includes("steam"); const equipmentBonus = (usesCoffee ? (upgrades.grinder_speed ?? 0) * 0.03 + (upgrades.espresso_speed ?? 0) * 0.04 : 0) + (usesSteam ? (upgrades.steam_speed ?? 0) * 0.04 : 0) + (upgrades.tip_bonus ?? 0) * 0.05; dispatch({ type: "SERVE_DRINK", recipe, replacement: makeOrder(sequence.current++, state.level), bonusGold: Math.round(order.reward * equipmentBonus), bonusTimeSec: (upgrades.guest_patience ?? 0) * 2 }); return true; }} onExit={() => { const snapshot = sessionStart.current; if (sessionId.current) void abandonGameSession(sessionId.current); sessionId.current = null; dispatch({ type: "ABANDON_SESSION", ...snapshot }); }}/><LoginModal mode={authUser?.isAnonymous ? "link" : "sign-in"} onClose={() => setLoginOpen(false)} open={loginOpen}/></>;
 };

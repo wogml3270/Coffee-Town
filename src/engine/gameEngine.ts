@@ -5,6 +5,7 @@ import { applyBaristaAction, isPreparationComplete, startPreparation } from "./b
 export type GameAction =
   | Readonly<{ type: "START"; bonusTimeSec?: number }>
   | Readonly<{ type: "RETURN_HOME" }>
+  | Readonly<{ type: "ABANDON_SESSION"; gold: number; xp: number; level: number }>
   | Readonly<{ type: "SELECT_ORDER"; orderId: string }>
   | Readonly<{ type: "BARISTA_ACTION"; actionId: BaristaActionId; recipe: BaristaRecipe }>
   | Readonly<{ type: "DISCARD_DRINK" }>
@@ -62,6 +63,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
     return action.cost <= state.gold ? { ...state, gold: state.gold - action.cost } : state;
   }
   if (action.type === "RETURN_HOME") return { ...state, phase: "start" };
+  if (action.type === "ABANDON_SESSION") return { ...state, phase: "start", preparation: null, gold: action.gold, xp: action.xp, level: action.level, remainingTimeSec: 300 };
   if (action.type === "SELECT_ORDER") {
     const order = state.orders.find((candidate) => candidate.id === action.orderId);
     return order ? { ...state, preparation: startPreparation(order) } : state;

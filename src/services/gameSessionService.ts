@@ -34,3 +34,8 @@ export const syncGameSession = async (
     .eq("id", sessionId);
   if (error) throw error;
 };
+
+export const abandonGameSession = async (sessionId: string): Promise<void> => {
+  const { error } = await getSupabase().from("game_sessions").update({ status: "ABANDONED", earned_gold: 0, earned_xp: 0, ended_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", sessionId);
+  if (error) throw error;
+};
