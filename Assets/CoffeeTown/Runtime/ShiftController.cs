@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System;
 using CoffeeTown.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,9 +9,17 @@ namespace CoffeeTown.Runtime
 {
     public sealed class ShiftController : MonoBehaviour
     {
-        private const float OrderLimitSeconds = 75f;
+        private const float ShiftLimitSeconds = 300f;
+        private const int TargetOrders = 3;
 
         public bool IsProcessing { get; private set; }
+        public bool HasStarted { get; private set; }
+        public int Gold => gold;
+        public int Experience => experience;
+        public int Level => level;
+        public int OrdersServed => ordersServed;
+        public event Action ProgressChanged;
+        public event Action<bool, int, int> ShiftFinished;
 
         private readonly Dictionary<StationId, int> upgrades = new Dictionary<StationId, int>();
         private WorkItemState state = WorkItemState.NewOrder;
@@ -24,7 +33,11 @@ namespace CoffeeTown.Runtime
         private int gold = 150;
         private int experience;
         private int level = 1;
-        private float remainingSeconds = OrderLimitSeconds;
+        private int ordersServed;
+        private int shiftStartGold;
+        private int shiftStartExperience;
+        private int shiftStartLevel;
+        private float remainingSeconds = ShiftLimitSeconds;
 
         public void Configure(
             Text workItemLabel,
@@ -47,9 +60,19 @@ namespace CoffeeTown.Runtime
 
         private void Update()
         {
+            if (!HasStarted)
+            {
+                return;
+            }
+
             if (state.Kind != WorkItemKind.Served)
             {
                 remainingSeconds = Mathf.Max(0f, remainingSeconds - Time.deltaTime);
+                if (remainingSeconds <= 0f)
+                {
+                    FinishShift(false);
+                    return;
+                }
             }
 
             if (timerLabel != null)
@@ -61,7 +84,7 @@ namespace CoffeeTown.Runtime
 
         public bool TryUseStation(StationView station, RectTransform itemTransform)
         {
-            if (IsProcessing || state.Kind == WorkItemKind.Served)
+            if (!HasStarted || IsProcessing || state.Kind == WorkItemKind.Served)
             {
                 return false;
             }
@@ -91,6 +114,41 @@ namespace CoffeeTown.Runtime
             gold -= cost;
             upgrades[StationId.Grinder] = current + 1;
             RefreshAll($"그라인더 Lv.{current + 1} · 분쇄 시간이 단축되었습니다");
+        }
+
+        public void BeginShift()
+        {
+            StopAllCoroutines();
+            shiftStartGold = gold;
+            shiftStartExperience = experience;
+            shiftStartLevel = level;
+            state = WorkItemState.NewOrder;
+            ordersServed = 0;
+            remainingSeconds = ShiftLimitSeconds;
+            IsProcessing = false;
+            HasStarted = true;
+            RefreshAll("영업 시작 · 첫 주문을 제조하세요");
+        }
+
+        public void ApplyPersistentProgress(int savedGold, int savedExperience, int savedLevel)
+        {
+            if (HasStarted) return;
+            gold = Mathf.Max(0, savedGold);
+            experience = Mathf.Max(0, savedExperience);
+            level = Mathf.Max(1, savedLevel);
+            RefreshAll("클라우드 진행도를 불러왔습니다");
+        }
+
+        public void AbortShift()
+        {
+            StopAllCoroutines();
+            gold = shiftStartGold;
+            experience = shiftStartExperience;
+            level = shiftStartLevel;
+            IsProcessing = false;
+            HasStarted = false;
+            state = WorkItemState.NewOrder;
+            RefreshAll("영업이 취소되었습니다");
         }
 
         private IEnumerator Process(StationView station, RectTransform itemTransform, StationResult result)
@@ -125,11 +183,35 @@ namespace CoffeeTown.Runtime
 
                 RefreshAll($"주문 완료 · {120 + timeBonus}G 획득");
                 yield return new WaitForSeconds(1.5f);
+                ordersServed += 1;
+                if (ordersServed >= TargetOrders)
+                {
+                    FinishShift(true);
+                    yield break;
+                }
+
                 state = WorkItemState.NewOrder;
-                remainingSeconds = OrderLimitSeconds;
                 itemTransform.anchoredPosition = new Vector2(0f, -410f);
-                RefreshAll("다음 주문 · 따뜻한 아메리카노");
+                RefreshAll($"다음 주문 · 따뜻한 아메리카노 ({ordersServed + 1}/{TargetOrders})");
             }
+        }
+
+        private void FinishShift(bool success)
+        {
+            StopAllCoroutines();
+            HasStarted = false;
+            IsProcessing = false;
+            var earnedGold = gold - shiftStartGold;
+            var earnedExperience = success ? 35 * ordersServed : 0;
+            if (!success)
+            {
+                gold = shiftStartGold;
+                experience = shiftStartExperience;
+                level = shiftStartLevel;
+            }
+
+            RefreshAll(success ? "스테이지 완료" : "시간 초과 · 획득 보상이 소실되었습니다");
+            ShiftFinished?.Invoke(success, success ? earnedGold : 0, earnedExperience);
         }
 
         private void RefreshAll(string status)
@@ -164,6 +246,8 @@ namespace CoffeeTown.Runtime
                 var grinderLevel = upgrades.TryGetValue(StationId.Grinder, out var value) ? value : 0;
                 upgradeLabel.text = $"GRINDER Lv.{grinderLevel}  ·  UPGRADE {100 + grinderLevel * 80}G";
             }
+
+            ProgressChanged?.Invoke();
         }
 
         private static Rect ItemUv(WorkItemKind kind)

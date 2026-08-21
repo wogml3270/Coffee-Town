@@ -14,6 +14,7 @@ namespace CoffeeTown.Editor
 
         public static void BuildPrototype()
         {
+            GenerateRuntimeAuthConfig();
             if (!AssetDatabase.IsValidFolder(SceneDirectory))
             {
                 AssetDatabase.CreateFolder("Assets/CoffeeTown", "Scenes");
@@ -36,6 +37,38 @@ namespace CoffeeTown.Editor
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.runInBackground = true;
             AssetDatabase.SaveAssets();
+        }
+
+        private static void GenerateRuntimeAuthConfig()
+        {
+            var envPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "legacy-web", ".env"));
+            if (!File.Exists(envPath)) return;
+
+            var url = string.Empty;
+            var key = string.Empty;
+            foreach (var line in File.ReadAllLines(envPath))
+            {
+                var separator = line.IndexOf('=');
+                if (separator <= 0) continue;
+                var name = line.Substring(0, separator).Trim();
+                var value = line.Substring(separator + 1).Trim().Trim('"');
+                if (name == "VITE_SUPABASE_URL") url = value;
+                if (name == "VITE_SUPABASE_ANON_KEY") key = value;
+            }
+
+            if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(key)) return;
+            var resourceDirectory = Path.Combine(Application.dataPath, "CoffeeTown", "Resources");
+            Directory.CreateDirectory(resourceDirectory);
+            var json = JsonUtility.ToJson(new RuntimeAuthConfig { url = url, anonKey = key });
+            File.WriteAllText(Path.Combine(resourceDirectory, "supabase-config.json"), json);
+            AssetDatabase.Refresh();
+        }
+
+        [Serializable]
+        private sealed class RuntimeAuthConfig
+        {
+            public string url;
+            public string anonKey;
         }
 
         public static void BuildMacPlayer()

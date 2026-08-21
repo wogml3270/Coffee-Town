@@ -29,6 +29,8 @@ legacy-web/.vercel/
 legacy-web/.env
 legacy-web/.env.*
 !legacy-web/.env.example
+Assets/CoffeeTown/Resources/supabase-config.json
+Assets/CoffeeTown/Resources/supabase-config.json.meta
 
 # Local tooling
 *.log

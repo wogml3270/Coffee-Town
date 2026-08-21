@@ -14,6 +14,7 @@ namespace CoffeeTown.Runtime
 
         private Font interfaceFont;
         private RectTransform canvasRect;
+        private Canvas gameCanvas;
         private Texture2D equipmentAtlas;
         private Texture2D itemAtlas;
 
@@ -65,18 +66,23 @@ namespace CoffeeTown.Runtime
 
             var upgradeButton = CreateButton("Upgrade Grinder", canvasRect, new Vector2(620f, -448f), new Vector2(470f, 70f), Sage);
             var upgradeLabel = CreateText("GRINDER Lv.0  ·  UPGRADE 100G", upgradeButton, Vector2.zero, new Vector2(440f, 55f), 21, Color.white, FontStyle.Bold);
+            var exitButton = CreateButton("Exit Shift", canvasRect, new Vector2(-790f, -448f), new Vector2(260f, 70f), new Color32(97, 68, 64, 255));
+            CreateText("영업 포기", exitButton, Vector2.zero, new Vector2(230f, 55f), 21, Color.white, FontStyle.Bold);
 
             var controller = gameObject.AddComponent<ShiftController>();
             itemImage.gameObject.AddComponent<DraggableWorkItem>().Configure(controller, canvasRect);
             controller.Configure(itemLabel, itemImage, status, gold, level, timer, upgradeLabel);
             upgradeButton.GetComponent<Button>().onClick.AddListener(controller.UpgradeGrinder);
+            var flow = gameObject.AddComponent<FrontEndFlow>();
+            flow.Configure(gameCanvas, controller, interfaceFont, background);
+            exitButton.GetComponent<Button>().onClick.AddListener(flow.ExitShift);
         }
 
         private void CreateCanvas()
         {
             var canvasObject = new GameObject("Game UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            var canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            gameCanvas = canvasObject.GetComponent<Canvas>();
+            gameCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
