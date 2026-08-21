@@ -7,8 +7,9 @@ const state: GameState = {
   phase: "playing",
   remainingTimeSec: 2,
   gold: 10,
+  xp: 0,
   level: 1,
-  orders: [{ id: "one", customerName: "민서", itemId: "latte", reward: 300 }],
+  orders: [{ id: "one", customerName: "민서", itemId: "latte", reward: 300, rewardXp: 30 }],
   grid: [[{ x: 0, y: 0, itemId: "bean" }, { x: 1, y: 0, itemId: null }]],
 };
 const recipes: readonly Recipe[] = [{ inputs: ["bean", "bean"], result: "espresso", type: "SAME_MERGE" }];
@@ -34,8 +35,9 @@ describe("game core loop", () => {
 
   it("serves a matching drink, clears the cell, replaces the order, and awards gold", () => {
     const drinkState = { ...state, grid: [[{ x: 0, y: 0, itemId: "latte" }]] };
-    const next = serveOrder(drinkState, { x: 0, y: 0 }, "one", { id: "two", customerName: "도윤", itemId: "aide", reward: 350 });
+    const next = serveOrder(drinkState, { x: 0, y: 0 }, "one", { id: "two", customerName: "도윤", itemId: "aide", reward: 350, rewardXp: 35 });
     expect(next.gold).toBe(310);
+    expect(next.xp).toBe(30);
     expect(next.grid[0]?.[0]?.itemId).toBeNull();
     expect(next.orders[0]?.id).toBe("two");
   });

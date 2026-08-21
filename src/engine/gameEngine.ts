@@ -3,10 +3,13 @@ import { processMoveOrMerge } from "./mergeEngine";
 
 export type GameAction =
   | Readonly<{ type: "START" }>
+  | Readonly<{ type: "RETURN_HOME" }>
+  | Readonly<{ type: "HYDRATE_PROGRESS"; gold: number; xp: number; level: number }>
+  | Readonly<{ type: "BUY_UPGRADE"; cost: number }>
   | Readonly<{ type: "TICK" }>
   | Readonly<{ type: "MOVE_OR_MERGE"; from: Position; to: Position; recipes: readonly Recipe[] }>
   | Readonly<{ type: "ADD_ITEM"; itemId: ItemId }>
-  | Readonly<{ type: "SERVE_ORDER"; from: Position; orderId: string; replacement: Order }>;
+  | Readonly<{ type: "SERVE_ORDER"; from: Position; orderId: string; replacement: Order; bonusGold?: number }>;
 
 const updateCell = (
   state: GameState,
@@ -26,14 +29,19 @@ export const serveOrder = (
   from: Position,
   orderId: string,
   replacement: Order,
+  bonusGold = 0,
 ): GameState => {
   const itemId = state.grid[from.y]?.[from.x]?.itemId;
   const order = state.orders.find((candidate) => candidate.id === orderId);
   if (!itemId || !order || itemId !== order.itemId) return state;
 
+  const xp = state.xp + order.rewardXp;
+  const level = Math.max(state.level, Math.floor(Math.sqrt(xp / 100)) + 1);
   return {
     ...state,
-    gold: state.gold + order.reward,
+    gold: state.gold + order.reward + bonusGold,
+    xp,
+    level,
     grid: updateCell(state, from, null),
     orders: state.orders.map((candidate) =>
       candidate.id === orderId ? replacement : candidate,
@@ -42,6 +50,13 @@ export const serveOrder = (
 };
 
 export const gameReducer = (state: GameState, action: GameAction): GameState => {
+  if (action.type === "HYDRATE_PROGRESS") {
+    return { ...state, gold: action.gold, xp: action.xp, level: action.level };
+  }
+  if (action.type === "BUY_UPGRADE") {
+    return action.cost <= state.gold ? { ...state, gold: state.gold - action.cost } : state;
+  }
+  if (action.type === "RETURN_HOME") return { ...state, phase: "start" };
   if (action.type === "START") {
     return { ...state, phase: "playing", remainingTimeSec: 300 };
   }
@@ -60,7 +75,7 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
   }
   if (action.type === "ADD_ITEM") return addItemToBoard(state, action.itemId);
   if (action.type === "SERVE_ORDER") {
-    return serveOrder(state, action.from, action.orderId, action.replacement);
+    return serveOrder(state, action.from, action.orderId, action.replacement, action.bonusGold);
   }
   return state;
 };

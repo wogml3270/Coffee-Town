@@ -17,6 +17,7 @@ export type GameState = Readonly<{
   phase: "start" | "playing" | "ended";
   remainingTimeSec: number;
   gold: number;
+  xp: number;
   level: number;
   grid: GameGrid;
   orders: ReadonlyArray<Order>;
@@ -27,6 +28,7 @@ export type Order = Readonly<{
   customerName: string;
   itemId: ItemId;
   reward: number;
+  rewardXp: number;
 }>;
 
 export type RecipeType = "SAME_MERGE" | "RECIPE_COMBINE";

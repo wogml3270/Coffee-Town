@@ -26,6 +26,7 @@ export const syncGameSession = async (
       status: state.phase === "ended" ? "COMPLETED" : "ACTIVE",
       remaining_sec: state.remainingTimeSec,
       earned_gold: state.gold,
+      earned_xp: state.xp,
       board_state: state.grid,
       ended_at: state.phase === "ended" ? new Date().toISOString() : null,
       updated_at: new Date().toISOString(),
@@ -33,4 +34,3 @@ export const syncGameSession = async (
     .eq("id", sessionId);
   if (error) throw error;
 };
-

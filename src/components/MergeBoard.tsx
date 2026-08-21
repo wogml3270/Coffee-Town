@@ -2,17 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createSoundPlayer } from "../audio/soundPlayer";
+import type { AuthUser } from "../services/authService";
 import type { GameState, ItemId, Position } from "../types/game";
 import { GameIcon } from "./GameIcon";
 
-type Props = Readonly<{ state: GameState; itemLabels: Readonly<Record<ItemId, string>>; onMove: (from: Position, to: Position) => boolean; onServe: (from: Position, orderId: string) => boolean; onAddItem: () => boolean; onLoginRequest: () => void }>;
+type Props = Readonly<{ state: GameState; currentUser: AuthUser | null; itemLabels: Readonly<Record<ItemId, string>>; onMove: (from: Position, to: Position) => boolean; onServe: (from: Position, orderId: string) => boolean; onAddItem: () => boolean; onLoginRequest: () => void }>;
 const same = (a: Position | null, b: Position) => a?.x === b.x && a.y === b.y;
 const time = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
 const ClockIcon = () => <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 const CoinIcon = () => <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="#F2CE75" stroke="#8A672D" strokeWidth="1.5"/><path d="M12 7.5v9M14.5 9.3c-.6-.8-1.4-1.2-2.5-1.2-1.4 0-2.4.7-2.4 1.8 0 2.8 4.8 1.4 4.8 4.1 0 1.1-1 1.9-2.5 1.9-1.1 0-2.1-.4-2.8-1.3" stroke="#8A672D" strokeWidth="1.4" strokeLinecap="round"/></svg>;
 
-export const MergeBoard = ({ state, itemLabels, onMove, onServe, onAddItem, onLoginRequest }: Props) => {
+export const MergeBoard = ({ state, currentUser, itemLabels, onMove, onServe, onAddItem, onLoginRequest }: Props) => {
   const [selected, setSelected] = useState<Position | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const dragging = useRef<Position | null>(null);
@@ -41,7 +42,7 @@ export const MergeBoard = ({ state, itemLabels, onMove, onServe, onAddItem, onLo
     <main className="animate-screen-in mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-[#F7F5F1] text-[#293A33] shadow-[0_0_60px_rgba(45,58,52,.12)]">
       <header className="sticky top-0 z-10 border-b border-[#E7E2DA] bg-[#FCFBF8]/95 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <div><p className="text-[10px] font-bold tracking-[.22em] text-[#88A092]">COFFEE TOWN</p><button className="ui-button mt-1 rounded-full bg-[#EDF2EE] px-2.5 py-1 text-[10px] font-bold text-[#587063]" onClick={onLoginRequest} type="button">게스트 · 로그인하고 저장</button></div>
+          <div><p className="text-[10px] font-bold tracking-[.22em] text-[#88A092]">COFFEE TOWN</p>{currentUser && !currentUser.isAnonymous ? <div className="mt-1 flex items-center gap-2">{currentUser.avatarUrl ? <img src={currentUser.avatarUrl} alt="" className="size-6 rounded-full object-cover" referrerPolicy="no-referrer"/> : null}<span className="text-[11px] font-bold text-[#587063]">Lv.{state.level} · {currentUser.displayName}</span></div> : <button className="ui-button mt-1 rounded-full bg-[#EDF2EE] px-2.5 py-1 text-[10px] font-bold text-[#587063]" onClick={onLoginRequest} type="button">게스트 · 로그인하고 저장</button>}</div>
           <div className="flex gap-2"><div className="flex items-center gap-1.5 rounded-xl bg-[#E7F0EA] px-2.5 py-2 font-bold text-[#315846]"><ClockIcon/><span className="tabular-nums">{time(state.remainingTimeSec)}</span></div><div className="flex items-center gap-1 rounded-xl bg-[#FFF3D5] px-2.5 py-2 font-bold text-[#725626]"><CoinIcon/><span>{state.gold}</span></div></div>
         </div>
         <p className="mb-2 text-xs font-bold text-[#76847D]">기다리는 손님</p>

@@ -8,6 +8,7 @@ export type AuthUser = Readonly<{
   isAnonymous: boolean;
   displayName: string;
   provider: string | null;
+  avatarUrl: string | null;
 }>;
 
 export const toAuthUser = (user: User): AuthUser => ({
@@ -22,6 +23,10 @@ export const toAuthUser = (user: User): AuthUser => ({
     "바리스타",
   provider:
     typeof user.app_metadata.provider === "string" ? user.app_metadata.provider : null,
+  avatarUrl:
+    typeof user.user_metadata.avatar_url === "string"
+      ? user.user_metadata.avatar_url.replace(/^http:\/\//, "https://")
+      : null,
 });
 
 const getRedirectUrl = (): string | undefined =>

@@ -11,6 +11,7 @@ const stateWith = (first: string | null, second: string | null): GameState => ({
   phase: "playing",
   remainingTimeSec: 300,
   gold: 0,
+  xp: 0,
   level: 1,
   orders: [],
   grid: [[
