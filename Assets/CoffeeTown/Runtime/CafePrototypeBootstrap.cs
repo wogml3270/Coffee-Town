@@ -64,15 +64,13 @@ namespace CoffeeTown.Runtime
             var itemImage = CreateRawImage("Work Item", canvasRect, new Vector2(0f, -405f), new Vector2(150f, 150f), itemAtlas, AtlasUv(0, 0, 4, 3));
             var itemLabel = CreateText("원두", canvasRect, new Vector2(0f, -500f), new Vector2(340f, 40f), 22, Cream, FontStyle.Bold);
 
-            var upgradeButton = CreateButton("Upgrade Grinder", canvasRect, new Vector2(620f, -448f), new Vector2(470f, 70f), Sage);
-            var upgradeLabel = CreateText("GRINDER Lv.0  ·  UPGRADE 100G", upgradeButton, Vector2.zero, new Vector2(440f, 55f), 21, Color.white, FontStyle.Bold);
             var exitButton = CreateButton("Exit Shift", canvasRect, new Vector2(-790f, -448f), new Vector2(260f, 70f), new Color32(97, 68, 64, 255));
             CreateText("영업 포기", exitButton, Vector2.zero, new Vector2(230f, 55f), 21, Color.white, FontStyle.Bold);
+            CreateText("설비를 선택해 타이밍 존에서 추출하세요", canvasRect, new Vector2(620f, -448f), new Vector2(520f, 60f), 20, Cream, FontStyle.Bold);
 
             var controller = gameObject.AddComponent<ShiftController>();
             itemImage.gameObject.AddComponent<DraggableWorkItem>().Configure(controller, canvasRect);
-            controller.Configure(itemLabel, itemImage, status, gold, level, timer, upgradeLabel);
-            upgradeButton.GetComponent<Button>().onClick.AddListener(controller.UpgradeGrinder);
+            controller.Configure(itemLabel, itemImage, status, gold, level, timer, null);
             var flow = gameObject.AddComponent<FrontEndFlow>();
             flow.Configure(gameCanvas, controller, interfaceFont, background);
             exitButton.GetComponent<Button>().onClick.AddListener(flow.ExitShift);

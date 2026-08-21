@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
+using CoffeeTown.Core;
 using UnityEngine.UI;
 
 namespace CoffeeTown.Runtime
@@ -66,33 +67,32 @@ namespace CoffeeTown.Runtime
         {
             ResetScreen();
             AddBackdrop();
-            Panel(new Vector2(0, 0), new Vector2(760, 780), new Color32(35, 25, 29, 242));
-            Label("COFFEE TOWN", new Vector2(0, 300), new Vector2(700, 90), 64, Cream, FontStyle.Bold);
-            Label("작은 카페에서 시작하는 바리스타 성장 이야기", new Vector2(0, 225), new Vector2(680, 45), 25, Color.white, FontStyle.Normal);
-            Label("PROLOGUE  ·  첫 출근", new Vector2(0, 135), new Vector2(500, 42), 22, Coral, FontStyle.Bold);
-            Button("게스트로 5분 체험하기", new Vector2(0, 35), new Vector2(580, 78), Coral, ShowHub);
-            Button("카카오 1클릭 로그인", new Vector2(0, -70), new Vector2(580, 72), new Color32(254, 229, 0, 255), () => StartAuth("kakao"), Ink);
-            Button("Google 로그인", new Vector2(0, -165), new Vector2(580, 72), Color.white, () => StartAuth("google"), Ink);
+            Panel(new Vector2(0, 365), new Vector2(1920, 350), new Color32(26, 18, 22, 190));
+            Label("COFFEE TOWN", new Vector2(0, 405), new Vector2(900, 110), 76, Cream, FontStyle.Bold);
+            Label("첫 출근 · 낡은 동네 카페를 다시 열어 보세요", new Vector2(0, 315), new Vector2(800, 50), 27, Color.white, FontStyle.Normal);
+            Panel(new Vector2(0, -380), new Vector2(1920, 320), new Color32(26, 18, 22, 220));
+            Button("카페 문 열기 · 게스트 체험", new Vector2(0, -300), new Vector2(620, 86), Coral, ShowHub);
+            Button("카카오 로그인", new Vector2(-210, -410), new Vector2(380, 66), new Color32(254, 229, 0, 255), () => StartAuth("kakao"), Ink);
+            Button("Google 로그인", new Vector2(210, -410), new Vector2(380, 66), Color.white, () => StartAuth("google"), Ink);
             Label(string.IsNullOrEmpty(notice) ? "로그인하면 성장 데이터와 상점 구매가 저장됩니다" : notice,
-                new Vector2(0, -265), new Vector2(650, 70), 20, Cream, FontStyle.Normal);
+                new Vector2(0, -485), new Vector2(760, 45), 18, Cream, FontStyle.Normal);
         }
 
         private void ShowHub()
         {
             ResetScreen();
             AddBackdrop();
-            Panel(new Vector2(0, 0), new Vector2(1120, 860), new Color32(35, 25, 29, 242));
-            Label("COFFEE TOWN", new Vector2(0, 365), new Vector2(650, 70), 48, Cream, FontStyle.Bold);
-            Label(auth.IsSignedIn ? $"{auth.DisplayName}의 카페" : "게스트 카페 · 체험 모드", new Vector2(0, 300), new Vector2(650, 45), 25, Color.white, FontStyle.Bold);
-            Label($"CAFE Lv.{shift.Level}    {shift.Gold} G", new Vector2(0, 240), new Vector2(600, 48), 27, Coral, FontStyle.Bold);
-            Label("오늘의 이야기", new Vector2(-315, 145), new Vector2(330, 44), 25, Cream, FontStyle.Bold);
-            Label("동네 손님에게 첫 아메리카노 3잔을\n제시간에 완성해 단골을 만들어 보세요.", new Vector2(-315, 70), new Vector2(430, 100), 23, Color.white, FontStyle.Normal);
-            Button("스테이지 선택", new Vector2(260, 105), new Vector2(440, 90), Coral, ShowStages);
-            Button("카페 상점", new Vector2(260, -15), new Vector2(440, 82), Sage, ShowShop);
-            Button("프로필", new Vector2(260, -125), new Vector2(440, 76), new Color32(101, 78, 71, 255), ShowProfile);
-            Label("CHAPTER 1  ·  동네 카페의 아침", new Vector2(-250, -180), new Vector2(500, 42), 22, Coral, FontStyle.Bold);
-            Label("스테이지를 완료하면 다음 메뉴와 설비가 해금됩니다.", new Vector2(-180, -235), new Vector2(650, 40), 20, Cream, FontStyle.Normal);
-            if (!auth.IsSignedIn) Button("진행 저장을 위해 로그인", new Vector2(0, -330), new Vector2(500, 64), Cream, ShowTitle, Ink);
+            Panel(new Vector2(0, 465), new Vector2(1920, 150), new Color32(26, 18, 22, 220));
+            Label(auth.IsSignedIn ? $"{auth.DisplayName}의 COFFEE TOWN" : "COFFEE TOWN · GUEST", new Vector2(-520, 475), new Vector2(750, 60), 36, Cream, FontStyle.Bold);
+            Label($"CAFE Lv.{shift.Level}   ·   {shift.Gold} G", new Vector2(580, 475), new Vector2(520, 55), 27, Coral, FontStyle.Bold);
+            Panel(new Vector2(-555, 30), new Vector2(570, 310), new Color32(35, 25, 29, 225));
+            Label("오늘의 영업", new Vector2(-555, 125), new Vector2(460, 48), 29, Cream, FontStyle.Bold);
+            Label("동네 손님에게 아메리카노 3잔을\n제시간에 완성해 단골을 만드세요.", new Vector2(-555, 45), new Vector2(490, 90), 22, Color.white, FontStyle.Normal);
+            Button("OPEN · 영업 준비", new Vector2(-555, -75), new Vector2(430, 76), Coral, ShowStages);
+            Button("설비 작업실", new Vector2(520, 100), new Vector2(390, 86), Sage, ShowShop);
+            Button("바리스타 기록", new Vector2(520, -20), new Vector2(390, 76), new Color32(101, 78, 71, 255), ShowProfile);
+            Label("CHAPTER 1 · 동네 카페의 아침", new Vector2(500, -125), new Vector2(500, 42), 22, Cream, FontStyle.Bold);
+            if (!auth.IsSignedIn) Button("진행 저장 연결", new Vector2(520, -215), new Vector2(390, 60), Cream, ShowTitle, Ink);
         }
 
         private void ShowStages()
@@ -136,16 +136,34 @@ namespace CoffeeTown.Runtime
 
         private void ShowShop()
         {
-            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1000, 800), new Color32(35, 25, 29, 244));
+            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1180, 850), new Color32(35, 25, 29, 244));
             Label("CAFE SHOP", new Vector2(0, 330), new Vector2(600, 60), 43, Cream, FontStyle.Bold);
             Label($"보유 골드  {shift.Gold} G", new Vector2(0, 270), new Vector2(480, 45), 25, Coral, FontStyle.Bold);
-            Label("그라인더 모터", new Vector2(-230, 120), new Vector2(400, 50), 29, Color.white, FontStyle.Bold);
-            Label("원두 분쇄 시간을 단계별로 단축합니다", new Vector2(-170, 65), new Vector2(520, 40), 20, Cream, FontStyle.Normal);
-            Button("100G부터 업그레이드", new Vector2(255, 90), new Vector2(390, 72), Sage, () => {
-                shift.UpgradeGrinder(); auth.SaveProgress(shift.Gold, shift.Experience, shift.Level); ShowShop();
+            UpgradeCard(StationId.Grinder, "그라인더 모터", "분쇄 속도 향상", new Vector2(-360, 45), 1);
+            UpgradeCard(StationId.EspressoMachine, "추출 보일러", "샷 추출 속도 향상", new Vector2(0, 45), 1);
+            UpgradeCard(StationId.HotWaterDispenser, "온수 디스펜서", "물 공급 속도 향상", new Vector2(360, 45), 2);
+            Label("CAFE Lv.3 · 스팀 완드 해금    CAFE Lv.5 · 반자동 샷 추출 해금", new Vector2(0, -235), new Vector2(850, 45), 20, Cream, FontStyle.Normal);
+            Button("카페로 돌아가기", new Vector2(0, -330), new Vector2(420, 66), Coral, ShowHub);
+        }
+
+        private void UpgradeCard(StationId station, string title, string effect, Vector2 position, int requiredLevel)
+        {
+            Panel(position, new Vector2(320, 390), new Color32(255, 238, 204, 242));
+            var current = shift.GetUpgradeLevel(station);
+            Label(title, position + new Vector2(0, 125), new Vector2(290, 48), 25, Ink, FontStyle.Bold);
+            Label($"Lv.{current} / 5", position + new Vector2(0, 70), new Vector2(250, 40), 22, Coral, FontStyle.Bold);
+            Label(effect, position + new Vector2(0, 20), new Vector2(280, 50), 19, Ink, FontStyle.Normal);
+            if (shift.Level < requiredLevel)
+            {
+                Label($"CAFE Lv.{requiredLevel} 필요", position + new Vector2(0, -115), new Vector2(260, 55), 20, Color.gray, FontStyle.Bold);
+                return;
+            }
+            var cost = shift.GetUpgradeCost(station);
+            Button(current >= 5 ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -120), new Vector2(260, 62), current >= 5 ? Color.gray : Sage, () => {
+                if (current < 5) shift.TryUpgradeStation(station);
+                auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
+                ShowShop();
             });
-            Label("Lv.2  에스프레소 머신 압력 조절\nLv.3  스팀 완드 · 재고 선반\nLv.5  반자동 샷 추출", new Vector2(0, -70), new Vector2(700, 150), 23, Color.white, FontStyle.Normal);
-            Button("카페로 돌아가기", new Vector2(0, -300), new Vector2(420, 66), Coral, ShowHub);
         }
 
         private void ShowProfile()

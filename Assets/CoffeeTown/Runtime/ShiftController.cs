@@ -38,6 +38,11 @@ namespace CoffeeTown.Runtime
         private int shiftStartExperience;
         private int shiftStartLevel;
         private float remainingSeconds = ShiftLimitSeconds;
+        private StationView activeStation;
+        private float timingProgress;
+        private bool timingLocked;
+        private float timingScore;
+        private int combo;
 
         public void Configure(
             Text workItemLabel,
@@ -103,17 +108,40 @@ namespace CoffeeTown.Runtime
 
         public void UpgradeGrinder()
         {
-            var current = upgrades.TryGetValue(StationId.Grinder, out var value) ? value : 0;
-            var cost = 100 + current * 80;
+            TryUpgradeStation(StationId.Grinder);
+        }
+
+        public int GetUpgradeLevel(StationId station)
+        {
+            return upgrades.TryGetValue(station, out var value) ? value : 0;
+        }
+
+        public int GetUpgradeCost(StationId station)
+        {
+            var baseCost = station == StationId.Grinder ? 100 : station == StationId.EspressoMachine ? 180 : 140;
+            return baseCost + GetUpgradeLevel(station) * Mathf.RoundToInt(baseCost * .8f);
+        }
+
+        public bool TryUpgradeStation(StationId station)
+        {
+            var current = GetUpgradeLevel(station);
+            if (current >= 5)
+            {
+                RefreshAll("이미 최고 단계까지 업그레이드했습니다");
+                return false;
+            }
+
+            var cost = GetUpgradeCost(station);
             if (gold < cost)
             {
                 RefreshAll($"골드가 부족합니다 · 필요 {cost}G");
-                return;
+                return false;
             }
 
             gold -= cost;
-            upgrades[StationId.Grinder] = current + 1;
-            RefreshAll($"그라인더 Lv.{current + 1} · 분쇄 시간이 단축되었습니다");
+            upgrades[station] = current + 1;
+            RefreshAll($"{StationName(station)} Lv.{current + 1} · 작업 시간이 단축되었습니다");
+            return true;
         }
 
         public void BeginShift()
@@ -151,29 +179,54 @@ namespace CoffeeTown.Runtime
             RefreshAll("영업이 취소되었습니다");
         }
 
+        public void TryLockTiming(StationView station)
+        {
+            if (!IsProcessing || timingLocked || station != activeStation) return;
+            if (timingProgress < .55f)
+            {
+                RefreshAll("아직 준비되지 않았습니다 · 초록색 타이밍 존을 노리세요");
+                return;
+            }
+
+            timingLocked = true;
+            timingScore = Mathf.Clamp01(1f - Mathf.Abs(timingProgress - .82f) * 2.4f);
+        }
+
         private IEnumerator Process(StationView station, RectTransform itemTransform, StationResult result)
         {
             IsProcessing = true;
+            activeStation = station;
+            timingProgress = 0f;
+            timingLocked = false;
+            timingScore = .55f;
             itemTransform.position = station.RectTransform.position;
-            RefreshAll("설비 작동 중 · 완료될 때까지 기다리세요");
+            RefreshAll("설비 작동 중 · 초록색 구간에서 설비를 클릭하세요");
 
             var elapsed = 0f;
-            while (elapsed < result.DurationSeconds)
+            while (elapsed < result.DurationSeconds && !timingLocked)
             {
                 elapsed += Time.deltaTime;
-                station.SetProgress(Mathf.Clamp01(elapsed / result.DurationSeconds));
+                timingProgress = Mathf.Clamp01(elapsed / result.DurationSeconds);
+                station.SetProgress(timingProgress, timingProgress >= .72f && timingProgress <= .9f);
                 yield return null;
             }
 
             station.SetProgress(0f);
-            state = result.NextState;
+            var perfect = timingScore >= .9f;
+            combo = perfect ? combo + 1 : 0;
+            state = new WorkItemState(
+                result.NextState.Kind,
+                Mathf.Clamp01(state.Quality * Mathf.Lerp(.78f, 1f, timingScore)),
+                state.Mistakes + (timingScore < .7f ? 1 : 0));
             IsProcessing = false;
-            RefreshAll(result.Message);
+            activeStation = null;
+            RefreshAll(perfect ? $"PERFECT · 콤보 {combo} · {result.Message}" : $"품질 {Mathf.RoundToInt(state.Quality * 100f)}% · {result.Message}");
 
             if (state.Kind == WorkItemKind.Served)
             {
                 var timeBonus = Mathf.CeilToInt(remainingSeconds) * 2;
-                gold += 120 + timeBonus;
+                var qualityBonus = Mathf.RoundToInt(100f * state.Quality) + combo * 15;
+                gold += 120 + timeBonus + qualityBonus;
                 experience += 35;
                 while (experience >= level * 100)
                 {
@@ -181,7 +234,7 @@ namespace CoffeeTown.Runtime
                     level += 1;
                 }
 
-                RefreshAll($"주문 완료 · {120 + timeBonus}G 획득");
+                RefreshAll($"주문 완료 · 품질 보너스 {qualityBonus}G · {120 + timeBonus + qualityBonus}G 획득");
                 yield return new WaitForSeconds(1.5f);
                 ordersServed += 1;
                 if (ordersServed >= TargetOrders)
@@ -288,6 +341,17 @@ namespace CoffeeTown.Runtime
                 case WorkItemKind.HotAmericano: return "따뜻한 아메리카노";
                 case WorkItemKind.Served: return "제공 완료";
                 default: return kind.ToString();
+            }
+        }
+
+        private static string StationName(StationId station)
+        {
+            switch (station)
+            {
+                case StationId.Grinder: return "그라인더 모터";
+                case StationId.EspressoMachine: return "에스프레소 보일러";
+                case StationId.HotWaterDispenser: return "온수 디스펜서";
+                default: return station.ToString();
             }
         }
     }

@@ -3,7 +3,10 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.Callbacks;
+using UnityEditor.Build;
 using UnityEngine;
+using System.Diagnostics;
 
 namespace CoffeeTown.Editor
 {
@@ -32,11 +35,42 @@ namespace CoffeeTown.Editor
 
             PlayerSettings.productName = "Coffee Town";
             PlayerSettings.companyName = "Coffee Town Studio";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.coffeetown.game");
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.runInBackground = true;
             AssetDatabase.SaveAssets();
+        }
+
+        [PostProcessBuild(100)]
+        public static void RegisterMacOAuthCallback(BuildTarget target, string pathToBuiltProject)
+        {
+            if (target != BuildTarget.StandaloneOSX) return;
+            var plist = Path.Combine(pathToBuiltProject, "Contents", "Info.plist");
+            RunPlistBuddy(plist, "Add :CFBundleURLTypes array");
+            RunPlistBuddy(plist, "Add :CFBundleURLTypes:0 dict");
+            RunPlistBuddy(plist, "Add :CFBundleURLTypes:0:CFBundleURLName string com.coffeetown.game.auth");
+            RunPlistBuddy(plist, "Add :CFBundleURLTypes:0:CFBundleURLSchemes array");
+            RunPlistBuddy(plist, "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string coffeetown");
+        }
+
+        private static void RunPlistBuddy(string plist, string command)
+        {
+            using (var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = "/usr/libexec/PlistBuddy",
+                Arguments = $"-c \"{command}\" \"{plist}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            }))
+            {
+                process?.WaitForExit();
+                if (process == null || process.ExitCode != 0)
+                {
+                    throw new InvalidOperationException($"Failed to register OAuth callback: {command}");
+                }
+            }
         }
 
         private static void GenerateRuntimeAuthConfig()
