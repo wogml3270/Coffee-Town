@@ -1,0 +1,6 @@
+{
+  "name": "CoffeeTown.Runtime",
+  "rootNamespace": "CoffeeTown.Runtime",
+  "references": ["CoffeeTown.Core", "Unity.ugui"],
+  "autoReferenced": true
+}

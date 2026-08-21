@@ -1,9 +1,35 @@
-node_modules/
-dist/
-.vercel/
-.env
-.env.*
-!.env.example
+# Unity generated
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Legacy web prototype
+legacy-web/node_modules/
+legacy-web/dist/
+legacy-web/.vercel/
+legacy-web/.env
+legacy-web/.env.*
+!legacy-web/.env.example
+
+# Local tooling
 *.log
 .DS_Store
-.vercel

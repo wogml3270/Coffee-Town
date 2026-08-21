@@ -1,0 +1,8 @@
+{
+  "name": "CoffeeTown.Tests.EditMode",
+  "rootNamespace": "CoffeeTown.Tests",
+  "references": ["CoffeeTown.Core"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

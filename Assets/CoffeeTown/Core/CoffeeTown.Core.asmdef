@@ -1,0 +1,7 @@
+{
+  "name": "CoffeeTown.Core",
+  "rootNamespace": "CoffeeTown.Core",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

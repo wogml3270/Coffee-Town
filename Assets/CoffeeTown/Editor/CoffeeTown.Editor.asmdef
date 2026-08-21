@@ -1,0 +1,7 @@
+{
+  "name": "CoffeeTown.Editor",
+  "rootNamespace": "CoffeeTown.Editor",
+  "references": ["CoffeeTown.Runtime"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}
