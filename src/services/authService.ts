@@ -4,7 +4,7 @@ import { getSupabase } from "./supabaseService";
 type SocialProvider = Extract<Provider, "google" | "kakao">;
 
 const getRedirectUrl = (): string | undefined =>
-  typeof window === "undefined" ? undefined : `${window.location.origin}/auth/callback`;
+  typeof window === "undefined" ? undefined : `${window.location.origin}/`;
 
 const getOAuthOptions = (): Readonly<{ redirectTo?: string }> => {
   const redirectTo = getRedirectUrl();
@@ -36,7 +36,14 @@ export const ensureGuestSession = async () => {
 export const subscribeToAuth = (
   listener: (userId: string | null, isAnonymous: boolean) => void,
 ) => {
-  const { data } = getSupabase().auth.onAuthStateChange((_event, session) => {
+  const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
+    if (
+      typeof window !== "undefined" &&
+      event === "SIGNED_IN" &&
+      window.location.hash.includes("access_token=")
+    ) {
+      window.history.replaceState(null, "", `${window.location.origin}/`);
+    }
     listener(session?.user.id ?? null, session?.user.is_anonymous ?? false);
   });
   return () => data.subscription.unsubscribe();
