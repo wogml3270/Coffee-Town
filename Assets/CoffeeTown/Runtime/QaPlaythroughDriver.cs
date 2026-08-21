@@ -121,12 +121,12 @@ namespace CoffeeTown.Runtime
         {
             switch (id)
             {
-                case StationId.Grinder: return new[] { new Vector2(-570f, 105f), new Vector2(-350f, 105f) };
-                case StationId.Portafilter: return new[] { new Vector2(-520f, 90f), new Vector2(-330f, -75f) };
-                case StationId.Tamper: return new[] { new Vector2(-330f, -180f), new Vector2(300f, -180f), new Vector2(300f, -75f) };
-                case StationId.EspressoMachine: return new[] { new Vector2(300f, 105f), new Vector2(-35f, 105f) };
-                case StationId.HotCupShelf: return new[] { new Vector2(315f, 115f) };
-                case StationId.HotWaterDispenser: return new[] { new Vector2(330f, 55f) };
+                case StationId.Grinder: return new[] { new Vector2(-570f, 140f), new Vector2(-290f, 140f) };
+                case StationId.Portafilter: return new[] { new Vector2(-520f, 90f), new Vector2(-330f, 0f) };
+                case StationId.Tamper: return new[] { new Vector2(-330f, -180f), new Vector2(230f, -180f), new Vector2(230f, 105f), new Vector2(-60f, 105f) };
+                case StationId.EspressoMachine: return new[] { new Vector2(-165f, 140f) };
+                case StationId.HotCupShelf: return new[] { new Vector2(-35f, 140f) };
+                case StationId.HotWaterDispenser: return new[] { new Vector2(340f, 140f) };
                 case StationId.ServeCounter: return new[] { new Vector2(330f, -260f) };
                 default: return new[] { Vector2.zero };
             }

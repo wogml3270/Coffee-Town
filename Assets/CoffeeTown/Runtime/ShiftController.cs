@@ -30,6 +30,7 @@ namespace CoffeeTown.Runtime
         private Text timerLabel;
         private Text upgradeLabel;
         private RawImage itemImage;
+        private Image patienceFill;
         private int gold = 150;
         private int experience;
         private int level = 1;
@@ -52,7 +53,8 @@ namespace CoffeeTown.Runtime
             Text currentGoldLabel,
             Text currentLevelLabel,
             Text orderTimerLabel,
-            Text grinderUpgradeLabel)
+            Text grinderUpgradeLabel,
+            Image orderPatienceFill)
         {
             itemLabel = workItemLabel;
             itemImage = workItemImage;
@@ -61,6 +63,7 @@ namespace CoffeeTown.Runtime
             levelLabel = currentLevelLabel;
             timerLabel = orderTimerLabel;
             upgradeLabel = grinderUpgradeLabel;
+            patienceFill = orderPatienceFill;
             baristaAnimation = FindFirstObjectByType<AtlasAnimationPlayer>();
             RefreshAll("주문을 확인하고 원두부터 준비하세요");
         }
@@ -86,6 +89,11 @@ namespace CoffeeTown.Runtime
             {
                 timerLabel.text = $"{Mathf.CeilToInt(remainingSeconds):00}s";
                 timerLabel.color = remainingSeconds <= 15f ? new Color32(239, 104, 89, 255) : Color.white;
+            }
+            if (patienceFill != null)
+            {
+                patienceFill.fillAmount = remainingSeconds / ShiftLimitSeconds;
+                patienceFill.color = remainingSeconds <= 45f ? new Color32(239, 104, 89, 255) : new Color32(231, 111, 86, 255);
             }
         }
 

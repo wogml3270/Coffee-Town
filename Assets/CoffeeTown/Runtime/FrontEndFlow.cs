@@ -46,6 +46,15 @@ namespace CoffeeTown.Runtime
         {
             yield return null;
             StartStage();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-settings") >= 0)
+            {
+                OpenSettingsFromGame();
+                yield return new WaitForSecondsRealtime(.5f);
+                ScreenCapture.CaptureScreenshot("/private/tmp/coffee-town-settings.png");
+                yield return new WaitForSecondsRealtime(.8f);
+                Application.Quit();
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-playthrough") >= 0)
             {
                 gameObject.AddComponent<QaPlaythroughDriver>().Begin(shift);
@@ -158,42 +167,56 @@ namespace CoffeeTown.Runtime
         private void ShowSettings()
         {
             var fromGame = settingsOpenedInGame;
-            ResetScreen();
-            AddBackdrop();
-            Panel(Vector2.zero, new Vector2(820, 780), new Color32(35, 25, 29, 248));
-            Label("SOUND SETTINGS", new Vector2(0, 300), new Vector2(650, 64), 42, Cream, FontStyle.Bold);
-            Label("배경 음악", new Vector2(-245, 185), new Vector2(240, 46), 25, Color.white, FontStyle.Bold);
-            AddVolumeSlider(new Vector2(80, 185), GameAudio.Instance != null ? GameAudio.Instance.MusicVolume : .45f,
+            if (fromGame)
+            {
+                ClearMenu(false);
+                Panel(Vector2.zero, new Vector2(1920, 1080), new Color32(20, 14, 17, 160));
+            }
+            else
+            {
+                ResetScreen();
+                AddBackdrop();
+            }
+            Panel(Vector2.zero, new Vector2(640, 540), new Color32(255, 235, 202, 255));
+            Panel(Vector2.zero, new Vector2(620, 520), new Color32(45, 33, 32, 252));
+            Label("설정", new Vector2(0, 205), new Vector2(500, 54), 34, Cream, FontStyle.Bold);
+            Label("배경 음악", new Vector2(-205, 95), new Vector2(150, 40), 21, Color.white, FontStyle.Bold);
+            AddVolumeSlider(new Vector2(40, 95), GameAudio.Instance != null ? GameAudio.Instance.MusicVolume : .45f,
                 value => GameAudio.Instance?.SetMusicVolume(value));
-            AddMuteButton(new Vector2(285, 185), true);
-            Label("효과음", new Vector2(-245, 55), new Vector2(240, 46), 25, Color.white, FontStyle.Bold);
-            AddVolumeSlider(new Vector2(80, 55), GameAudio.Instance != null ? GameAudio.Instance.EffectsVolume : .75f,
+            AddMuteButton(new Vector2(240, 95), true);
+            Label("효과음", new Vector2(-205, -25), new Vector2(150, 40), 21, Color.white, FontStyle.Bold);
+            AddVolumeSlider(new Vector2(40, -25), GameAudio.Instance != null ? GameAudio.Instance.EffectsVolume : .75f,
                 value => GameAudio.Instance?.SetEffectsVolume(value));
-            AddMuteButton(new Vector2(285, 55), false);
-            Label("설정은 즉시 적용되고 기기에 저장됩니다", new Vector2(0, -85), new Vector2(650, 40), 19, new Color32(206, 190, 180, 255), FontStyle.Normal);
-            Button(fromGame ? "영업 계속하기" : "돌아가기", new Vector2(0, -260), new Vector2(440, 72), Coral, () => CloseSettings(fromGame));
+            AddMuteButton(new Vector2(240, -25), false);
+            Label("설정은 자동으로 저장됩니다", new Vector2(0, -105), new Vector2(420, 32), 16, new Color32(198, 181, 168, 255), FontStyle.Normal);
+            Button(fromGame ? "계속하기" : "돌아가기", new Vector2(0, -195), new Vector2(300, 58), Sage, () => CloseSettings(fromGame));
         }
 
         private void AddVolumeSlider(Vector2 position, float value, UnityEngine.Events.UnityAction<float> changed)
         {
             var sliderObject = new GameObject("Volume Slider", typeof(RectTransform), typeof(Slider));
             var slider = sliderObject.GetComponent<Slider>();
-            Rect(slider.GetComponent<RectTransform>(), position, new Vector2(390, 44));
+            Rect(slider.GetComponent<RectTransform>(), position, new Vector2(260, 42));
             var track = new GameObject("Track", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             track.rectTransform.SetParent(slider.transform, false);
-            track.rectTransform.anchorMin = new Vector2(0, .35f); track.rectTransform.anchorMax = new Vector2(1, .65f);
+            track.rectTransform.anchorMin = new Vector2(0, .40f); track.rectTransform.anchorMax = new Vector2(1, .60f);
             track.rectTransform.offsetMin = track.rectTransform.offsetMax = Vector2.zero;
             track.color = new Color32(89, 73, 75, 255);
             var fillArea = new GameObject("Fill Area", typeof(RectTransform)).GetComponent<RectTransform>();
             fillArea.SetParent(slider.transform, false); fillArea.anchorMin = Vector2.zero; fillArea.anchorMax = Vector2.one;
             fillArea.offsetMin = new Vector2(10, 0); fillArea.offsetMax = new Vector2(-10, 0);
             var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            fill.rectTransform.SetParent(fillArea, false); fill.color = Coral;
+            fill.rectTransform.SetParent(fillArea, false);
+            fill.rectTransform.anchorMin = new Vector2(0f, .34f); fill.rectTransform.anchorMax = new Vector2(1f, .66f);
+            fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
+            fill.color = Coral;
             var handleArea = new GameObject("Handle Area", typeof(RectTransform)).GetComponent<RectTransform>();
             handleArea.SetParent(slider.transform, false); handleArea.anchorMin = Vector2.zero; handleArea.anchorMax = Vector2.one;
             handleArea.offsetMin = new Vector2(10, 0); handleArea.offsetMax = new Vector2(-10, 0);
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            handle.rectTransform.SetParent(handleArea, false); handle.rectTransform.sizeDelta = new Vector2(30, 48); handle.color = Cream;
+            handle.rectTransform.SetParent(handleArea, false);
+            handle.rectTransform.anchorMin = handle.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            handle.rectTransform.sizeDelta = new Vector2(22, 32); handle.color = Cream;
             slider.fillRect = fill.rectTransform; slider.handleRect = handle.rectTransform; slider.targetGraphic = handle;
             slider.minValue = 0f; slider.maxValue = 1f; slider.value = value; slider.onValueChanged.AddListener(changed);
         }
@@ -201,7 +224,7 @@ namespace CoffeeTown.Runtime
         private void AddMuteButton(Vector2 position, bool music)
         {
             var muted = music ? GameAudio.Instance != null && GameAudio.Instance.MusicMuted : GameAudio.Instance != null && GameAudio.Instance.EffectsMuted;
-            Button(muted ? "켜기" : "끄기", position, new Vector2(130, 56), muted ? Sage : new Color32(101, 78, 71, 255), () => {
+            Button(muted ? "켜기" : "끄기", position, new Vector2(90, 44), muted ? Sage : new Color32(101, 78, 71, 255), () => {
                 if (music) GameAudio.Instance?.SetMusicMuted(!GameAudio.Instance.MusicMuted);
                 else GameAudio.Instance?.SetEffectsMuted(!GameAudio.Instance.EffectsMuted);
                 ShowSettings();
@@ -302,8 +325,13 @@ namespace CoffeeTown.Runtime
 
         private void ResetScreen()
         {
+            ClearMenu(true);
+        }
+
+        private void ClearMenu(bool hideGame)
+        {
             menuCanvas.gameObject.SetActive(true);
-            gameCanvas.gameObject.SetActive(false);
+            gameCanvas.gameObject.SetActive(!hideGame);
             for (var index = root.childCount - 1; index >= 0; index--) Destroy(root.GetChild(index).gameObject);
         }
 
