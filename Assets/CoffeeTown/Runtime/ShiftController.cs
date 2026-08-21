@@ -157,7 +157,7 @@ namespace CoffeeTown.Runtime
             remainingSeconds = ShiftLimitSeconds;
             IsProcessing = false;
             HasStarted = true;
-            RefreshAll("영업 시작 · 첫 주문을 제조하세요");
+            RefreshAll("영업 시작 · 그라인더 앞으로 이동해 SPACE를 누르세요");
             baristaAnimation?.SetRow(0);
             GameAudio.Instance?.Play("shift-open");
         }

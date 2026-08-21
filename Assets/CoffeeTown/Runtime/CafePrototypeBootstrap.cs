@@ -57,7 +57,7 @@ namespace CoffeeTown.Runtime
             CreatePanel("Order Card", canvasRect, new Vector2(0f, 342f), new Vector2(830f, 112f), new Color32(255, 245, 225, 238));
             CreateText("ORDER 01", canvasRect, new Vector2(-275f, 362f), new Vector2(220f, 42f), 24, Coral, FontStyle.Bold);
             CreateText("따뜻한 아메리카노", canvasRect, new Vector2(65f, 360f), new Vector2(430f, 44f), 30, Espresso, FontStyle.Bold);
-            var status = CreateText("주문을 확인하고 원두부터 준비하세요", canvasRect, new Vector2(0f, 320f), new Vector2(760f, 34f), 19, Sage, FontStyle.Normal);
+            var status = CreateText("WASD로 이동 · 설비 앞에서 SPACE로 작업", canvasRect, new Vector2(0f, 320f), new Vector2(760f, 34f), 19, Sage, FontStyle.Normal);
 
             CreateStation(StationId.Grinder, "그라인더", new Vector2(-705f, 75f), animatedEquipmentAtlas, 0, 0, 8, 3, true);
             CreateStation(StationId.Portafilter, "포터필터", new Vector2(-355f, 75f), itemAtlas, 1, 0, 4, 3);
@@ -67,9 +67,10 @@ namespace CoffeeTown.Runtime
             CreateStation(StationId.HotWaterDispenser, "온수 디스펜서", new Vector2(-240f, -210f), animatedEquipmentAtlas, 3, 0, 8, 3, true);
             CreateStation(StationId.ServeCounter, "픽업 벨", new Vector2(240f, -210f), animatedEquipmentAtlas, 7, 0, 8, 3, true);
 
+            RawImage character = null;
             if (characterAtlas != null)
             {
-                var character = CreateRawImage("Barista", canvasRect, new Vector2(-650f, -335f), new Vector2(300f, 300f), characterAtlas, AtlasUv(0, 0, 6, 4));
+                character = CreateRawImage("Barista", canvasRect, new Vector2(-650f, -335f), new Vector2(300f, 300f), characterAtlas, AtlasUv(0, 0, 6, 4));
                 character.raycastTarget = false;
                 character.gameObject.AddComponent<AtlasAnimationPlayer>().Configure(character, 6, 4, 0, 5f);
             }
@@ -80,11 +81,18 @@ namespace CoffeeTown.Runtime
 
             var exitButton = CreateButton("Exit Shift", canvasRect, new Vector2(-790f, -448f), new Vector2(260f, 70f), new Color32(97, 68, 64, 255));
             CreateText("영업 포기", exitButton, Vector2.zero, new Vector2(230f, 55f), 21, Color.white, FontStyle.Bold);
-            CreateText("설비를 선택해 타이밍 존에서 추출하세요", canvasRect, new Vector2(620f, -448f), new Vector2(520f, 60f), 20, Cream, FontStyle.Bold);
+            CreateText("WASD 이동  ·  SPACE 상호작용 / 타이밍", canvasRect, new Vector2(620f, -448f), new Vector2(520f, 60f), 20, Cream, FontStyle.Bold);
 
             var controller = gameObject.AddComponent<ShiftController>();
-            itemImage.gameObject.AddComponent<DraggableWorkItem>().Configure(controller, canvasRect);
             controller.Configure(itemLabel, itemImage, status, gold, level, timer, null);
+            if (character != null)
+            {
+                gameObject.AddComponent<PlayerBaristaController>().Configure(
+                    controller,
+                    character.rectTransform,
+                    itemImage.rectTransform,
+                    canvasRect);
+            }
             var flow = gameObject.AddComponent<FrontEndFlow>();
             flow.Configure(gameCanvas, controller, interfaceFont, background);
             exitButton.GetComponent<Button>().onClick.AddListener(flow.ExitShift);
@@ -126,7 +134,7 @@ namespace CoffeeTown.Runtime
 
         private static void CreateBackgroundCamera()
         {
-            var cameraObject = new GameObject("Main Camera", typeof(Camera));
+            var cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             cameraObject.tag = "MainCamera";
             cameraObject.transform.position = new Vector3(0f, 0f, -10f);
             var camera = cameraObject.GetComponent<Camera>();

@@ -16,17 +16,27 @@ namespace CoffeeTown.Runtime
         private int equipmentColumns;
         private int equipmentRows;
         private Image progressFill;
+        private Image interactionArea;
 
         public void Configure(StationId station, Text label, RawImage equipment = null, int column = 0, int columns = 1, int rows = 1, Image fill = null)
         {
             Station = station;
             progressLabel = label;
+            interactionArea = GetComponent<Image>();
             equipmentImage = equipment;
             equipmentColumn = column;
             equipmentColumns = columns;
             equipmentRows = rows;
             progressFill = fill;
             SetEquipmentState(0);
+        }
+
+        public void SetNearby(bool nearby)
+        {
+            if (interactionArea == null) return;
+            interactionArea.color = nearby
+                ? new Color32(255, 222, 122, 78)
+                : new Color32(35, 22, 20, 22);
         }
 
         public void SetProgress(float normalized, bool timingZone = false)

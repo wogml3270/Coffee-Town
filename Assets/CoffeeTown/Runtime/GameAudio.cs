@@ -21,15 +21,29 @@ namespace CoffeeTown.Runtime
             effectsSource = gameObject.AddComponent<AudioSource>();
             musicSource.loop = true;
             musicSource.volume = .34f;
+            musicSource.spatialBlend = 0f;
             effectsSource.volume = .72f;
+            effectsSource.spatialBlend = 0f;
             musicSource.clip = Resources.Load<AudioClip>("Audio/cafe-morning-loop");
-            if (musicSource.clip != null) musicSource.Play();
+            if (musicSource.clip != null)
+            {
+                musicSource.Play();
+                Debug.Log($"[CoffeeTown.Audio] BGM playing: {musicSource.clip.name}");
+            }
+            else
+            {
+                Debug.LogError("[CoffeeTown.Audio] Missing BGM resource: Audio/cafe-morning-loop");
+            }
         }
 
         public void Play(string clipName, float pitch = 1f)
         {
             var clip = Resources.Load<AudioClip>($"Audio/{clipName}");
-            if (clip == null) return;
+            if (clip == null)
+            {
+                Debug.LogError($"[CoffeeTown.Audio] Missing SFX resource: Audio/{clipName}");
+                return;
+            }
             effectsSource.pitch = pitch;
             effectsSource.PlayOneShot(clip);
         }

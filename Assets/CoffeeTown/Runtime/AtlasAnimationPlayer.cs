@@ -24,7 +24,9 @@ namespace CoffeeTown.Runtime
 
         public void SetRow(int animationRow)
         {
-            row = Mathf.Clamp(animationRow, 0, rows - 1);
+            var nextRow = Mathf.Clamp(animationRow, 0, rows - 1);
+            if (row == nextRow) return;
+            row = nextRow;
             elapsed = 0f;
             ApplyFrame(0);
         }
