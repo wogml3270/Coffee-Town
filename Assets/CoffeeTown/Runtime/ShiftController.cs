@@ -30,6 +30,7 @@ namespace CoffeeTown.Runtime
         private Text timerLabel;
         private Text upgradeLabel;
         private RawImage itemImage;
+        private Vector2 itemHomePosition;
         private Image patienceFill;
         private int gold = 150;
         private int experience;
@@ -58,6 +59,7 @@ namespace CoffeeTown.Runtime
         {
             itemLabel = workItemLabel;
             itemImage = workItemImage;
+            itemHomePosition = workItemImage != null ? workItemImage.rectTransform.anchoredPosition : Vector2.zero;
             statusLabel = shiftStatusLabel;
             goldLabel = currentGoldLabel;
             levelLabel = currentLevelLabel;
@@ -165,7 +167,7 @@ namespace CoffeeTown.Runtime
             remainingSeconds = ShiftLimitSeconds;
             IsProcessing = false;
             HasStarted = true;
-            RefreshAll("영업 시작 · 그라인더 앞으로 이동해 SPACE를 누르세요");
+            RefreshAll("영업 시작 · 그라인더를 클릭하세요");
             baristaAnimation?.SetClip(0, 0, 1);
             GameAudio.Instance?.Play("shift-open");
         }
@@ -234,6 +236,7 @@ namespace CoffeeTown.Runtime
                 state.Mistakes + (timingScore < .7f ? 1 : 0));
             IsProcessing = false;
             activeStation = null;
+            itemTransform.anchoredPosition = itemHomePosition;
             baristaAnimation?.SetClip(state.Kind == WorkItemKind.Served ? 1 : 0, state.Kind == WorkItemKind.Served ? 3 : 3, 1);
             GameAudio.Instance?.Play(perfect ? "perfect" : "station-complete", perfect ? 1.08f : 1f);
             RefreshAll(perfect ? $"PERFECT · 콤보 {combo} · {result.Message}" : $"품질 {Mathf.RoundToInt(state.Quality * 100f)}% · {result.Message}");
@@ -262,7 +265,7 @@ namespace CoffeeTown.Runtime
 
                 state = WorkItemState.NewOrder;
                 baristaAnimation?.SetClip(0, 0, 1);
-                itemTransform.anchoredPosition = new Vector2(0f, -410f);
+                itemTransform.anchoredPosition = itemHomePosition;
                 RefreshAll($"다음 주문 · 따뜻한 아메리카노 ({ordersServed + 1}/{TargetOrders})");
             }
         }

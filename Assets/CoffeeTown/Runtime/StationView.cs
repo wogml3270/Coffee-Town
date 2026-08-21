@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 
 namespace CoffeeTown.Runtime
 {
-    public sealed class StationView : MonoBehaviour, IPointerClickHandler
+    public sealed class StationView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
     {
         public StationId Station { get; private set; }
         public RectTransform RectTransform => (RectTransform)transform;
@@ -77,7 +77,18 @@ namespace CoffeeTown.Runtime
         public void OnPointerClick(PointerEventData eventData)
         {
             var controller = FindFirstObjectByType<ShiftController>();
-            if (controller != null) controller.TryLockTiming(this);
+            if (controller == null) return;
+            if (controller.IsProcessing)
+            {
+                controller.TryLockTiming(this);
+                return;
+            }
+
+            var item = GameObject.Find("Work Item")?.GetComponent<RectTransform>();
+            if (item != null) controller.TryUseStation(this, item);
         }
+
+        public void OnPointerEnter(PointerEventData eventData) => SetNearby(true);
+        public void OnPointerExit(PointerEventData eventData) => SetNearby(false);
     }
 }

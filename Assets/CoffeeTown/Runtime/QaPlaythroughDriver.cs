@@ -27,12 +27,10 @@ namespace CoffeeTown.Runtime
         private IEnumerator PlayOrder(ShiftController shift)
         {
             yield return new WaitForSeconds(.5f);
-            ValidateCollisionMap();
             var item = GameObject.Find("Work Item")?.GetComponent<RectTransform>();
-            var player = GameObject.Find("Barista")?.GetComponent<RectTransform>();
-            if (item == null || player == null)
+            if (item == null)
             {
-                Debug.LogError("[CoffeeTown.QA] Player or carried item was not found.");
+                Debug.LogError("[CoffeeTown.QA] Work item was not found.");
                 yield break;
             }
 
@@ -45,8 +43,6 @@ namespace CoffeeTown.Runtime
                     yield break;
                 }
 
-                // Follow a spatial route around authored counters instead of teleporting through them.
-                yield return MoveAlongRoute(player, Recipe[index]);
                 if (!shift.TryUseStation(station, item))
                 {
                     Debug.LogError($"[CoffeeTown.QA] Interaction rejected: {Recipe[index]}");
@@ -66,48 +62,6 @@ namespace CoffeeTown.Runtime
             Application.Quit();
         }
 
-        private static void ValidateCollisionMap()
-        {
-            var blocked = new[]
-            {
-                new Vector2(-820f, 0f),  // left wall
-                new Vector2(0f, 180f),   // rear counter
-                new Vector2(0f, 0f),     // prep island
-                new Vector2(500f, 0f),   // right service counter
-                new Vector2(0f, -340f)   // lower storage
-            };
-            var open = new[]
-            {
-                new Vector2(-520f, -210f),
-                new Vector2(-350f, 105f),
-                new Vector2(300f, -180f),
-                new Vector2(330f, -260f)
-            };
-            foreach (var point in blocked)
-            {
-                if (PlayerBaristaController.IsWalkable(point))
-                    Debug.LogError($"[CoffeeTown.QA] Collision leak at {point}");
-            }
-            foreach (var point in open)
-            {
-                if (!PlayerBaristaController.IsWalkable(point))
-                    Debug.LogError($"[CoffeeTown.QA] Walkable route blocked at {point}");
-            }
-            Debug.Log("[CoffeeTown.QA] Wall and counter collision samples validated.");
-        }
-
-        private static IEnumerator MoveAlongRoute(RectTransform player, StationId station)
-        {
-            foreach (var target in ApproachPath(station))
-            {
-                while (Vector2.Distance(player.anchoredPosition, target) > 8f)
-                {
-                    player.anchoredPosition = Vector2.MoveTowards(player.anchoredPosition, target, 360f * Time.deltaTime);
-                    yield return null;
-                }
-            }
-        }
-
         private static StationView FindStation(StationId id)
         {
             foreach (var station in FindObjectsByType<StationView>(FindObjectsSortMode.None))
@@ -117,19 +71,5 @@ namespace CoffeeTown.Runtime
             return null;
         }
 
-        private static Vector2[] ApproachPath(StationId id)
-        {
-            switch (id)
-            {
-                case StationId.Grinder: return new[] { new Vector2(-570f, 140f), new Vector2(-290f, 140f) };
-                case StationId.Portafilter: return new[] { new Vector2(-520f, 90f), new Vector2(-330f, 0f) };
-                case StationId.Tamper: return new[] { new Vector2(-330f, -180f), new Vector2(230f, -180f), new Vector2(230f, 105f), new Vector2(-60f, 105f) };
-                case StationId.EspressoMachine: return new[] { new Vector2(-165f, 140f) };
-                case StationId.HotCupShelf: return new[] { new Vector2(-35f, 140f) };
-                case StationId.HotWaterDispenser: return new[] { new Vector2(340f, 140f) };
-                case StationId.ServeCounter: return new[] { new Vector2(330f, -260f) };
-                default: return new[] { Vector2.zero };
-            }
-        }
     }
 }
