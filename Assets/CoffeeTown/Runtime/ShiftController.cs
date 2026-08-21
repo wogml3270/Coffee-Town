@@ -43,6 +43,7 @@ namespace CoffeeTown.Runtime
         private bool timingLocked;
         private float timingScore;
         private int combo;
+        private AtlasAnimationPlayer baristaAnimation;
 
         public void Configure(
             Text workItemLabel,
@@ -60,6 +61,7 @@ namespace CoffeeTown.Runtime
             levelLabel = currentLevelLabel;
             timerLabel = orderTimerLabel;
             upgradeLabel = grinderUpgradeLabel;
+            baristaAnimation = FindFirstObjectByType<AtlasAnimationPlayer>();
             RefreshAll("주문을 확인하고 원두부터 준비하세요");
         }
 
@@ -156,6 +158,8 @@ namespace CoffeeTown.Runtime
             IsProcessing = false;
             HasStarted = true;
             RefreshAll("영업 시작 · 첫 주문을 제조하세요");
+            baristaAnimation?.SetRow(0);
+            GameAudio.Instance?.Play("shift-open");
         }
 
         public void ApplyPersistentProgress(int savedGold, int savedExperience, int savedLevel)
@@ -195,6 +199,8 @@ namespace CoffeeTown.Runtime
         private IEnumerator Process(StationView station, RectTransform itemTransform, StationResult result)
         {
             IsProcessing = true;
+            baristaAnimation?.SetRow(2);
+            GameAudio.Instance?.Play("station-start", 1f + UnityEngine.Random.Range(-.04f, .04f));
             activeStation = station;
             timingProgress = 0f;
             timingLocked = false;
@@ -220,6 +226,8 @@ namespace CoffeeTown.Runtime
                 state.Mistakes + (timingScore < .7f ? 1 : 0));
             IsProcessing = false;
             activeStation = null;
+            baristaAnimation?.SetRow(state.Kind == WorkItemKind.Served ? 3 : 1);
+            GameAudio.Instance?.Play(perfect ? "perfect" : "station-complete", perfect ? 1.08f : 1f);
             RefreshAll(perfect ? $"PERFECT · 콤보 {combo} · {result.Message}" : $"품질 {Mathf.RoundToInt(state.Quality * 100f)}% · {result.Message}");
 
             if (state.Kind == WorkItemKind.Served)
@@ -235,6 +243,7 @@ namespace CoffeeTown.Runtime
                 }
 
                 RefreshAll($"주문 완료 · 품질 보너스 {qualityBonus}G · {120 + timeBonus + qualityBonus}G 획득");
+                GameAudio.Instance?.Play("order-complete");
                 yield return new WaitForSeconds(1.5f);
                 ordersServed += 1;
                 if (ordersServed >= TargetOrders)
@@ -244,6 +253,7 @@ namespace CoffeeTown.Runtime
                 }
 
                 state = WorkItemState.NewOrder;
+                baristaAnimation?.SetRow(0);
                 itemTransform.anchoredPosition = new Vector2(0f, -410f);
                 RefreshAll($"다음 주문 · 따뜻한 아메리카노 ({ordersServed + 1}/{TargetOrders})");
             }

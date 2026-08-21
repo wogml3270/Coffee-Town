@@ -17,6 +17,7 @@ namespace CoffeeTown.Editor
 
         public static void BuildPrototype()
         {
+            AudioAssetGenerator.GenerateAll();
             GenerateRuntimeAuthConfig();
             if (!AssetDatabase.IsValidFolder(SceneDirectory))
             {

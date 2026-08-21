@@ -1,4 +1,5 @@
 using System.Collections;
+using System;
 using UnityEngine;
 using UnityEngine.Networking;
 using CoffeeTown.Core;
@@ -34,6 +35,16 @@ namespace CoffeeTown.Runtime
             shift.ShiftFinished += ShowResult;
             CreateMenuCanvas();
             ShowTitle();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-stage") >= 0)
+            {
+                StartCoroutine(OpenQaStage());
+            }
+        }
+
+        private IEnumerator OpenQaStage()
+        {
+            yield return null;
+            StartStage();
         }
 
         private void OnDestroy()
