@@ -1,7 +1,28 @@
-import type { Provider } from "@supabase/supabase-js";
+import type { Provider, User } from "@supabase/supabase-js";
 import { getSupabase } from "./supabaseService";
 
 type SocialProvider = Extract<Provider, "google" | "kakao">;
+
+export type AuthUser = Readonly<{
+  id: string;
+  isAnonymous: boolean;
+  displayName: string;
+  provider: string | null;
+}>;
+
+export const toAuthUser = (user: User): AuthUser => ({
+  id: user.id,
+  isAnonymous: user.is_anonymous ?? false,
+  displayName:
+    (typeof user.user_metadata.full_name === "string" && user.user_metadata.full_name) ||
+    (typeof user.user_metadata.name === "string" && user.user_metadata.name) ||
+    (typeof user.user_metadata.preferred_username === "string" &&
+      user.user_metadata.preferred_username) ||
+    user.email?.split("@")[0] ||
+    "바리스타",
+  provider:
+    typeof user.app_metadata.provider === "string" ? user.app_metadata.provider : null,
+});
 
 const getRedirectUrl = (): string | undefined =>
   typeof window === "undefined" ? undefined : `${window.location.origin}/`;
@@ -34,7 +55,7 @@ export const ensureGuestSession = async () => {
 };
 
 export const subscribeToAuth = (
-  listener: (userId: string | null, isAnonymous: boolean) => void,
+  listener: (user: AuthUser | null) => void,
 ) => {
   const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
     if (
@@ -44,9 +65,14 @@ export const subscribeToAuth = (
     ) {
       window.history.replaceState(null, "", `${window.location.origin}/`);
     }
-    listener(session?.user.id ?? null, session?.user.is_anonymous ?? false);
+    listener(session ? toAuthUser(session.user) : null);
   });
   return () => data.subscription.unsubscribe();
+};
+
+export const signOut = async (): Promise<void> => {
+  const { error } = await getSupabase().auth.signOut();
+  if (error) throw error;
 };
 
 /**

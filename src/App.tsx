@@ -4,7 +4,8 @@ import { LoginModal } from "./components/LoginModal";
 import { StartScreen } from "./components/StartScreen";
 import { gameReducer } from "./engine/gameEngine";
 import { processMoveOrMerge } from "./engine/mergeEngine";
-import { ensureGuestSession, subscribeToAuth } from "./services/authService";
+import { ensureGuestSession, subscribeToAuth, toAuthUser } from "./services/authService";
+import type { AuthUser } from "./services/authService";
 import { createGameSession, syncGameSession } from "./services/gameSessionService";
 import { subscribeToProgress } from "./services/realtimeService";
 import { isSupabaseConfigured } from "./services/supabaseService";
@@ -27,17 +28,18 @@ const createInitialState = (): GameState => ({ phase: "start", remainingTimeSec:
 export const App = () => {
   const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [isAnonymous, setIsAnonymous] = useState(true);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured());
+  const userId = authUser?.id ?? null;
   const sequence = useRef(3);
   const sessionId = useRef<string | null>(null);
   const sessionCreating = useRef(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
-    return subscribeToAuth((nextUserId, nextIsAnonymous) => {
-      setUserId(nextUserId);
-      setIsAnonymous(nextIsAnonymous);
+    return subscribeToAuth((nextUser) => {
+      setAuthUser(nextUser);
+      setAuthReady(true);
     });
   }, []);
 
@@ -67,12 +69,11 @@ export const App = () => {
     }
   }, [state]);
   useEffect(() => { if (state.phase !== "playing") return; const id = window.setInterval(() => dispatch({ type: "TICK" }), 1000); return () => window.clearInterval(id); }, [state.phase]);
-  if (state.phase === "start") return <StartScreen onGuestStart={async () => {
+  if (state.phase === "start") return <StartScreen authReady={authReady} currentUser={authUser} onPlayerStart={() => dispatch({ type: "START" })} onGuestStart={async () => {
     if (isSupabaseConfigured()) {
       try {
         const session = await ensureGuestSession();
-        setUserId(session.user.id);
-        setIsAnonymous(session.user.is_anonymous ?? true);
+        setAuthUser(toAuthUser(session.user));
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
         if (!message.toLowerCase().includes("anonymous sign-ins are disabled")) throw error;
@@ -84,5 +85,5 @@ export const App = () => {
   const move = (from: Position, to: Position) => { if (processMoveOrMerge(state, from, to, recipes) === state) return false; dispatch({ type: "MOVE_OR_MERGE", from, to, recipes }); return true; };
   const serve = (from: Position, orderId: string) => { const itemId = state.grid[from.y]?.[from.x]?.itemId; const order = state.orders.find((item) => item.id === orderId); if (!itemId || itemId !== order?.itemId) return false; dispatch({ type: "SERVE_ORDER", from, orderId, replacement: makeOrder(sequence.current++) }); return true; };
   const addItem = () => { if (!state.grid.flat().some((cell) => cell.itemId === null)) return false; dispatch({ type: "ADD_ITEM", itemId: baseItems[Math.floor(Math.random() * baseItems.length)] ?? baseItems[0] }); return true; };
-  return <><MergeBoard itemLabels={labels} onAddItem={addItem} onLoginRequest={() => setLoginOpen(true)} onMove={move} onServe={serve} state={state}/><LoginModal mode={userId && isAnonymous ? "link" : "sign-in"} onClose={() => setLoginOpen(false)} open={loginOpen}/></>;
+  return <><MergeBoard itemLabels={labels} onAddItem={addItem} onLoginRequest={() => setLoginOpen(true)} onMove={move} onServe={serve} state={state}/><LoginModal mode={authUser?.isAnonymous ? "link" : "sign-in"} onClose={() => setLoginOpen(false)} open={loginOpen}/></>;
 };
