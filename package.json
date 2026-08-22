@@ -1,0 +1,12 @@
+{
+  "name": "coffee-town-repository",
+  "private": true,
+  "scripts": {
+    "web:install": "npm --prefix legacy-web ci",
+    "dev": "npm --prefix legacy-web run dev",
+    "build": "npm --prefix legacy-web run build",
+    "preview": "npm --prefix legacy-web run preview",
+    "test": "npm --prefix legacy-web run test",
+    "typecheck": "npm --prefix legacy-web run typecheck"
+  }
+}

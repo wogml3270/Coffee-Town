@@ -18,6 +18,19 @@ Coffee Town은 Unity 6.3 LTS로 개발하는 마우스 기반 2.5D 픽셀 아트
 4. `Assets/CoffeeTown/Scenes/BaristaPrototype.unity` 씬을 엽니다.
 5. 상단의 Play 버튼을 누릅니다.
 
+## 기존 웹 버전 실행 및 배포
+
+React/Vite 웹 버전은 `legacy-web/`에 독립적으로 보존되어 있습니다. 저장소 루트의 npm 명령은 이 웹 프로젝트로 위임되므로 기존과 동일하게 사용할 수 있습니다.
+
+```bash
+npm run web:install
+npm run dev
+npm run test
+npm run build
+```
+
+루트 `vercel.json`은 Vercel이 `legacy-web`의 의존성을 설치하고 `legacy-web/dist`를 배포하도록 지정합니다. 따라서 Vercel 프로젝트의 Root Directory는 저장소 루트로 유지할 수 있습니다.
+
 ## 플레이 방법
 
 - 그라인더, 컵 선반, 우유 냉장고, 제빙기, 물 디스펜서, 과일청 통과 같은 생성 설비를 클릭합니다.

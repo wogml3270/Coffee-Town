@@ -18,6 +18,19 @@ The earlier React prototype remains under `legacy-web/` as reference material. T
 4. Open `Assets/CoffeeTown/Scenes/BaristaPrototype.unity`.
 5. Press Play.
 
+## Legacy web development and deployment
+
+The React/Vite web version is preserved independently under `legacy-web/`. Root npm commands delegate to that project, so the existing workflow remains available.
+
+```bash
+npm run web:install
+npm run dev
+npm run test
+npm run build
+```
+
+The root `vercel.json` instructs Vercel to install dependencies in `legacy-web` and deploy `legacy-web/dist`. The Vercel project's Root Directory can therefore remain at the repository root.
+
 ## How to play
 
 - Click a generator such as the grinder, cup shelf, milk fridge, ice maker, water dispenser, or syrup container.
