@@ -1,101 +1,103 @@
+<p align="right"><strong>한국어</strong> · <a href="README.en.md">English</a></p>
+
 # Coffee Town
 
-Coffee Town is a mouse-driven 2.5D pixel-art cafe production game built with Unity 6.3 LTS. Players prepare ingredients from fixed cafe equipment, drag them through valid drink recipes, serve timed orders, and reinvest earnings into the cafe.
+Coffee Town은 Unity 6.3 LTS로 개발하는 마우스 기반 2.5D 픽셀 아트 카페 운영 게임입니다. 플레이어는 카페의 고정 설비에서 재료를 준비하고, 올바른 레시피에 따라 음료를 제조해 제한 시간 안에 주문을 완성합니다. 영업으로 획득한 골드는 카페와 설비 성장에 다시 투자할 수 있습니다.
 
-The earlier React prototype remains under `legacy-web/` as reference material. The Unity project at the repository root is the production game.
+이전에 제작한 React 프로토타입은 참고 자료로 `legacy-web/`에 보존되어 있습니다. 저장소 루트의 Unity 프로젝트가 현재 개발 중인 정식 게임입니다.
 
-## Current version
+## 현재 버전
 
-`0.3.0-alpha` — Stage progression and cafe workshop update (2026-08-22)
+`0.3.0-alpha` — 스테이지 진행 및 카페 작업실 업데이트 (2026-08-22)
 
-## Open and run
+## 프로젝트 실행
 
-1. Open Unity Hub.
-2. Choose **Add > Add project from disk** and select this repository.
-3. Open with Unity `6000.3.22f1`.
-4. Open `Assets/CoffeeTown/Scenes/BaristaPrototype.unity`.
-5. Press Play.
+1. Unity Hub를 실행합니다.
+2. **Add > Add project from disk**를 선택한 뒤 이 저장소를 지정합니다.
+3. Unity `6000.3.22f1` 버전으로 프로젝트를 엽니다.
+4. `Assets/CoffeeTown/Scenes/BaristaPrototype.unity` 씬을 엽니다.
+5. 상단의 Play 버튼을 누릅니다.
 
-## How to play
+## 플레이 방법
 
-- Click a generator such as the grinder, cup shelf, milk fridge, ice maker, water dispenser, or syrup container.
-- Wait for production to reach 100%. The generator then enters a separate reuse cooldown.
-- Drag an inventory item onto compatible equipment to process it.
-- Drag one inventory slot onto another to combine ingredients.
-- Drag the completed drink onto the pickup bell to serve it.
-- Leaving an active shift discards gold and XP earned during that shift.
+- 그라인더, 컵 선반, 우유 냉장고, 제빙기, 물 디스펜서, 과일청 통과 같은 생성 설비를 클릭합니다.
+- 생산 게이지가 100%가 될 때까지 기다립니다. 생산이 완료된 설비는 별도의 재사용 대기시간에 들어갑니다.
+- 인벤토리 아이템을 호환되는 설비로 드래그하면 가공을 시작합니다.
+- 인벤토리 슬롯 사이로 아이템을 드래그하면 재료를 조합합니다.
+- 완성된 음료를 픽업 벨로 드래그하면 손님에게 제공합니다.
+- 영업 도중 나가면 해당 영업에서 획득한 골드와 경험치는 모두 소실됩니다.
 
-Stage 1 repeats only hot Americano and cafe latte orders. Later stages unlock one menu and its required equipment at a time:
+스테이지 1에서는 따뜻한 아메리카노와 카페라떼 주문만 무작위로 반복됩니다. 이후 스테이지마다 새로운 메뉴 하나와 필요한 설비가 함께 해금됩니다.
 
-1. Hot Americano and cafe latte
-2. Iced Americano, ice maker, cold cups, and cold water
-3. Lemonade, lemon syrup, and sparkling water
-4. Iced cafe latte
-5. Grapefruit ade and grapefruit syrup
+1. 따뜻한 아메리카노, 카페라떼
+2. 아이스 아메리카노, 제빙기, 아이스 컵, 차가운 물
+3. 레몬에이드, 레몬청, 탄산수
+4. 아이스 카페라떼
+5. 자몽에이드, 자몽청
 
-Lemonade and grapefruit ade require sparkling water; milk is rejected by the recipe rules.
+레몬에이드와 자몽에이드에는 반드시 탄산수가 필요하며, 우유를 넣는 잘못된 조합은 제조 규칙에서 거부됩니다.
 
-## Progression and workshop
+## 성장 및 카페 작업실
 
-- Five cafe stages unlock by cafe level.
-- Successful shifts award gold, XP, and a one-to-three-star time rating.
-- Grinder, espresso machine, and steam-wand upgrades reduce real processing time.
-- Inventory starts with four usable slots and expands to six through workshop upgrades.
-- Grinder automation unlocks at Cafe Level 5 and can be upgraded three times.
-- Purchased upgrades persist locally and sync to Supabase `user_upgrades` for signed-in players.
+- 카페 레벨에 따라 총 5개의 영업 스테이지가 해금됩니다.
+- 영업에 성공하면 골드, 경험치, 남은 시간에 따른 1~3개의 별을 받습니다.
+- 그라인더, 에스프레소 머신, 스팀 완드 업그레이드는 실제 작업 시간을 단축합니다.
+- 인벤토리는 사용할 수 있는 4칸으로 시작하며 작업실 업그레이드를 통해 6칸까지 확장됩니다.
+- CAFE Lv.5에서 반자동 그라인더가 해금되며 총 3단계까지 강화할 수 있습니다.
+- 구매한 업그레이드는 로컬에 저장되고 로그인한 플레이어는 Supabase `user_upgrades`와 동기화됩니다.
 
-The workshop is available only outside an active shift.
+카페 작업실은 영업 중에는 열 수 없으며 영업 시작 전에만 이용할 수 있습니다.
 
-## Authentication and cloud progress
+## 소셜 로그인 및 클라우드 진행도
 
-Kakao and Google OAuth are handled by Supabase Auth.
+카카오 및 Google OAuth는 Supabase Auth를 통해 처리합니다.
 
-- Unity Editor callback: `http://127.0.0.1:54321/auth/callback`
-- Native build callback: `coffeetown://auth/callback`
-- Web callback: `<origin>/auth/callback`
+- Unity Editor 콜백: `http://127.0.0.1:54321/auth/callback`
+- 네이티브 빌드 콜백: `coffeetown://auth/callback`
+- 웹 콜백: `<origin>/auth/callback`
 
-Successful login loads the provider display name and profile image, merges guest gold/XP/level with `user_progress`, and loads cloud upgrades. See `SUPABASE_SETUP.md` for provider and redirect configuration.
+로그인에 성공하면 소셜 프로필 이름과 프로필 사진을 불러옵니다. 게스트 플레이의 골드·경험치·레벨은 `user_progress`와 병합하고 클라우드 업그레이드도 함께 불러옵니다. 공급자와 리다이렉트 설정 방법은 `SUPABASE_SETUP.md`를 참고하세요.
 
-## Audio and settings
+## 사운드 및 설정
 
-Coffee Town includes generated cafe BGM and interaction sound effects. The settings screen provides independent BGM and effect volume sliders and mute controls. Values persist through `PlayerPrefs`.
+Coffee Town에는 코드로 생성한 카페 BGM과 설비·주문 효과음이 포함되어 있습니다. 설정 화면에서 BGM과 효과음의 볼륨을 각각 조절하거나 음소거할 수 있으며 설정값은 `PlayerPrefs`에 저장됩니다.
 
-## Architecture
+## 프로젝트 구조
 
-- `Assets/CoffeeTown/Core`: deterministic manufacturing, recipes, and stage progression.
-- `Assets/CoffeeTown/Runtime`: UI, inventory drag-and-drop, station timing, audio, authentication, and orchestration.
-- `Assets/CoffeeTown/Editor`: repeatable project setup, audio generation, macOS build, and OAuth URL-scheme registration.
-- `Assets/CoffeeTown/Tests`: EditMode coverage for recipe rules, timing upgrades, and stage unlocks.
-- `supabase`: RLS-enabled schema, catalog seed data, user progress, upgrades, sessions, and Realtime publication configuration.
+- `Assets/CoffeeTown/Core`: 결정론적 제조 규칙, 레시피 및 스테이지 진행 시스템
+- `Assets/CoffeeTown/Runtime`: UI, 인벤토리 드래그 앤 드롭, 설비 타이밍, 오디오, 인증 및 게임 흐름
+- `Assets/CoffeeTown/Editor`: 프로젝트 구성, 오디오 생성, macOS 빌드 및 OAuth URL 스킴 등록 도구
+- `Assets/CoffeeTown/Tests`: 레시피 규칙, 시간 단축 업그레이드 및 스테이지 해금 EditMode 테스트
+- `supabase`: RLS 스키마, 카탈로그 seed 데이터, 사용자 진행도, 업그레이드, 게임 세션 및 Realtime 게시 설정
 
-## Validation for 0.3.0-alpha
+## 0.3.0-alpha 검증 결과
 
-- Unity runtime compilation passed with no Coffee Town C# errors.
-- Core assertions passed for staged equipment unlocks, iced Americano, and sparkling-water lemonade.
-- Automated Stage 5 playthrough completed seven orders across all six unlocked menu types.
-- Inventory consumption, invalid combination rejection, generator cooldown blocking, processing completion, and serving were exercised in Play Mode.
-- Active scene audit reported zero missing MonoBehaviour references.
-- macOS development player built at `/private/tmp/CoffeeTownBuild/Coffee Town.app`.
-- The built app contains the `coffeetown` URL scheme in `Info.plist`.
+- Coffee Town C# 오류 없이 Unity 런타임 컴파일을 통과했습니다.
+- 스테이지별 설비 해금, 아이스 아메리카노, 탄산수를 사용하는 레몬에이드 코어 규칙을 검증했습니다.
+- Stage 5 자동 플레이로 해금된 6종의 메뉴를 포함한 주문 7건을 완료했습니다.
+- 인벤토리 재료 소비, 잘못된 조합 거부, 생성기 쿨다운, 설비 가공 완료 및 서빙을 Play Mode에서 검증했습니다.
+- 활성 씬의 누락된 MonoBehaviour 참조가 0개임을 확인했습니다.
+- `/private/tmp/CoffeeTownBuild/Coffee Town.app` 경로에 macOS 개발 빌드를 생성했습니다.
+- 빌드된 앱의 `Info.plist`에 `coffeetown` URL 스킴이 포함된 것을 확인했습니다.
 
-The macOS build emits shader warnings from Unity's installed Sentis/AI packages; these are package warnings and did not fail the player build.
+macOS 빌드 중 Unity에 설치된 Sentis/AI 패키지에서 Metal 셰이더 경고가 발생하지만 플레이어 빌드는 정상적으로 완료됩니다.
 
-## Version history
+## 버전 기록
 
 ### 0.3.0-alpha — 2026-08-22
 
-- Added real Stage 2–5 menu and equipment progression.
-- Added iced Americano, iced cafe latte, lemon ade, and grapefruit ade manufacturing chains.
-- Added cold water, sparkling water, ice, cold cup, lemon syrup, and grapefruit syrup generators with production and reuse cooldowns.
-- Added persistent inventory expansion and late-game grinder automation.
-- Rebuilt the cafe workshop with detailed speed, storage, and automation upgrades.
-- Added signed-in Supabase upgrade loading and upsert synchronization.
-- Added profile imagery to the cafe hub.
-- Added Unity Editor OAuth loopback handling while preserving native deep links.
-- Expanded automated gameplay and EditMode rule coverage.
+- Stage 2~5의 실제 메뉴 및 설비 해금 시스템 추가
+- 아이스 아메리카노, 아이스 카페라떼, 레몬에이드, 자몽에이드 제조 과정 추가
+- 차가운 물, 탄산수, 얼음, 아이스 컵, 레몬청, 자몽청 생성기와 생산·재사용 쿨다운 추가
+- 영구 저장되는 인벤토리 확장과 후반 그라인더 자동화 추가
+- 속도·보관·자동화 항목으로 카페 작업실 개편
+- 로그인 사용자의 Supabase 업그레이드 로드 및 upsert 동기화 추가
+- 카페 홈에 소셜 프로필 이미지 표시
+- 네이티브 딥링크를 유지하면서 Unity Editor OAuth 로컬 콜백 추가
+- 자동 게임 플레이와 EditMode 규칙 검증 범위 확장
 
 ### 0.2.0-alpha
 
-- Migrated the prototype from React to Unity.
-- Switched from character movement to direct mouse interaction and inventory drag-and-drop.
-- Added the cafe map, fixed equipment, audio settings, stage selection, social login, and cloud progress foundation.
+- React 프로토타입을 Unity 프로젝트로 마이그레이션
+- 캐릭터 이동 방식에서 마우스 클릭 및 인벤토리 드래그 앤 드롭 방식으로 전환
+- 카페 맵, 고정 설비, 오디오 설정, 스테이지 선택, 소셜 로그인 및 클라우드 진행도 기반 추가
