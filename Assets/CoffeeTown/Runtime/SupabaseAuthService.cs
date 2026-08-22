@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -18,12 +20,23 @@ namespace CoffeeTown.Runtime
         private string supabaseUrl = string.Empty;
         private string anonKey = string.Empty;
         private string accessToken = string.Empty;
+        private string refreshToken = string.Empty;
         private string userId = string.Empty;
+        private int pendingGuestGold = -1;
+        private int pendingGuestExperience = -1;
+        private int pendingGuestLevel = -1;
+#if UNITY_EDITOR
+        private const string EditorRedirectUrl = "http://127.0.0.1:54321/auth/callback";
+        private readonly object editorCallbackLock = new object();
+        private HttpListener editorOAuthListener;
+        private string pendingEditorCallback = string.Empty;
+#endif
 
         private void Awake()
         {
             LoadConfiguration();
             accessToken = PlayerPrefs.GetString("coffee-town.access-token", string.Empty);
+            refreshToken = PlayerPrefs.GetString("coffee-town.refresh-token", string.Empty);
             Application.deepLinkActivated += HandleDeepLink;
             if (!string.IsNullOrEmpty(Application.absoluteURL))
             {
@@ -39,6 +52,29 @@ namespace CoffeeTown.Runtime
         private void OnDestroy()
         {
             Application.deepLinkActivated -= HandleDeepLink;
+#if UNITY_EDITOR
+            StopEditorOAuthListener();
+#endif
+        }
+
+        private void Update()
+        {
+#if UNITY_EDITOR
+            string callback = null;
+            lock (editorCallbackLock)
+            {
+                if (!string.IsNullOrEmpty(pendingEditorCallback))
+                {
+                    callback = pendingEditorCallback;
+                    pendingEditorCallback = string.Empty;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(callback))
+            {
+                HandleDeepLink(callback);
+            }
+#endif
         }
 
         public bool SignIn(string provider)
@@ -48,9 +84,119 @@ namespace CoffeeTown.Runtime
                 return false;
             }
 
-            var redirect = UnityWebRequest.EscapeURL("coffeetown://auth/callback");
+#if UNITY_EDITOR
+            if (!StartEditorOAuthListener())
+            {
+                return false;
+            }
+            var redirectUrl = EditorRedirectUrl;
+#else
+            var redirectUrl = "coffeetown://auth/callback";
+#endif
+            var redirect = UnityWebRequest.EscapeURL(redirectUrl);
             Application.OpenURL($"{supabaseUrl}/auth/v1/authorize?provider={provider}&redirect_to={redirect}");
             return true;
+        }
+
+#if UNITY_EDITOR
+        private bool StartEditorOAuthListener()
+        {
+            StopEditorOAuthListener();
+            try
+            {
+                editorOAuthListener = new HttpListener();
+                editorOAuthListener.Prefixes.Add("http://127.0.0.1:54321/");
+                editorOAuthListener.Start();
+                editorOAuthListener.BeginGetContext(HandleEditorOAuthRequest, null);
+                Debug.Log($"[CoffeeTown.Auth] Editor OAuth callback listening at {EditorRedirectUrl}");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                StopEditorOAuthListener();
+                Debug.LogError($"[CoffeeTown.Auth] Could not start the Editor OAuth callback listener: {exception.Message}");
+                return false;
+            }
+        }
+
+        private void StopEditorOAuthListener()
+        {
+            if (editorOAuthListener == null) return;
+            try
+            {
+                editorOAuthListener.Stop();
+                editorOAuthListener.Close();
+            }
+            catch (Exception)
+            {
+                // The listener may already be disposed while Unity exits Play Mode.
+            }
+            editorOAuthListener = null;
+        }
+
+        private void HandleEditorOAuthRequest(IAsyncResult result)
+        {
+            HttpListenerContext context;
+            try
+            {
+                if (editorOAuthListener == null || !editorOAuthListener.IsListening) return;
+                context = editorOAuthListener.EndGetContext(result);
+                if (editorOAuthListener.IsListening)
+                {
+                    editorOAuthListener.BeginGetContext(HandleEditorOAuthRequest, null);
+                }
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            var path = context.Request.Url != null ? context.Request.Url.AbsolutePath : string.Empty;
+            if (path == "/auth/callback")
+            {
+                const string bridgePage = "<!doctype html><meta charset=\"utf-8\"><title>Coffee Town Login</title>" +
+                    "<body style=\"font-family:sans-serif;background:#171216;color:#fff;text-align:center;padding:64px\">" +
+                    "<h1>Coffee Town</h1><p>로그인 정보를 게임으로 전달하고 있습니다.</p>" +
+                    "<script>location.replace('http://127.0.0.1:54321/auth/token?'+location.hash.slice(1))</script></body>";
+                WriteEditorOAuthResponse(context.Response, bridgePage);
+                return;
+            }
+
+            if (path == "/auth/token")
+            {
+                var query = context.Request.Url != null ? context.Request.Url.Query.TrimStart('?') : string.Empty;
+                lock (editorCallbackLock)
+                {
+                    pendingEditorCallback = "coffeetown://auth/callback#" + query;
+                }
+                WriteEditorOAuthResponse(context.Response,
+                    "<!doctype html><meta charset=\"utf-8\"><title>Coffee Town Login</title>" +
+                    "<body style=\"font-family:sans-serif;background:#171216;color:#fff;text-align:center;padding:64px\">" +
+                    "<h1>로그인 완료</h1><p>Unity로 돌아가세요. 이 창은 닫아도 됩니다.</p></body>");
+                StopEditorOAuthListener();
+                return;
+            }
+
+            context.Response.StatusCode = 404;
+            context.Response.Close();
+        }
+
+        private static void WriteEditorOAuthResponse(HttpListenerResponse response, string html)
+        {
+            var bytes = Encoding.UTF8.GetBytes(html);
+            response.StatusCode = 200;
+            response.ContentType = "text/html; charset=utf-8";
+            response.ContentLength64 = bytes.Length;
+            response.OutputStream.Write(bytes, 0, bytes.Length);
+            response.OutputStream.Close();
+        }
+#endif
+
+        public void SetGuestProgress(int gold, int experience, int level)
+        {
+            pendingGuestGold = Mathf.Max(0, gold);
+            pendingGuestExperience = Mathf.Max(0, experience);
+            pendingGuestLevel = Mathf.Max(1, level);
         }
 
         public void SignOut()
@@ -59,6 +205,7 @@ namespace CoffeeTown.Runtime
             DisplayName = "게스트 바리스타";
             AvatarUrl = string.Empty;
             PlayerPrefs.DeleteKey("coffee-town.access-token");
+            PlayerPrefs.DeleteKey("coffee-town.refresh-token");
             AuthChanged?.Invoke();
         }
 
@@ -73,18 +220,29 @@ namespace CoffeeTown.Runtime
         private void HandleDeepLink(string url)
         {
             var hashIndex = url.IndexOf('#');
-            if (hashIndex < 0)
+            var queryIndex = url.IndexOf('?');
+            var payloadIndex = hashIndex >= 0 ? hashIndex : queryIndex;
+            if (payloadIndex < 0)
             {
                 return;
             }
 
-            var values = ParseQuery(url.Substring(hashIndex + 1));
+            var values = ParseQuery(url.Substring(payloadIndex + 1));
+            if (values.TryGetValue("error_description", out var errorDescription))
+            {
+                Debug.LogError($"[CoffeeTown.Auth] OAuth callback failed: {errorDescription}");
+                return;
+            }
             if (!values.TryGetValue("access_token", out accessToken) || string.IsNullOrEmpty(accessToken))
             {
+                if (values.ContainsKey("code")) Debug.LogError("[CoffeeTown.Auth] PKCE code callback is not supported by the native REST flow. Configure the Supabase redirect as coffeetown://auth/callback.");
                 return;
             }
 
+            values.TryGetValue("refresh_token", out refreshToken);
+
             PlayerPrefs.SetString("coffee-town.access-token", accessToken);
+            if (!string.IsNullOrEmpty(refreshToken)) PlayerPrefs.SetString("coffee-town.refresh-token", refreshToken);
             PlayerPrefs.Save();
             StartCoroutine(LoadProfile());
         }
@@ -113,8 +271,44 @@ namespace CoffeeTown.Runtime
                 }
 
                 AuthChanged?.Invoke();
-                StartCoroutine(LoadProgress());
+                StartCoroutine(MergeAndLoadProgress());
             }
+        }
+
+        private IEnumerator MergeAndLoadProgress()
+        {
+            if (pendingGuestGold < 0)
+            {
+                yield return LoadProgress();
+                yield break;
+            }
+
+            var endpoint = $"{supabaseUrl}/rest/v1/user_progress?user_id=eq.{UnityWebRequest.EscapeURL(userId)}&select=gold,xp,level";
+            var remoteGold = 0;
+            var remoteExperience = 0;
+            var remoteLevel = 1;
+            using (var request = UnityWebRequest.Get(endpoint))
+            {
+                AddApiHeaders(request);
+                yield return request.SendWebRequest();
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    var wrapped = JsonUtility.FromJson<ProgressRows>($"{{\"rows\":{request.downloadHandler.text}}}");
+                    if (wrapped != null && wrapped.rows != null && wrapped.rows.Length > 0)
+                    {
+                        remoteGold = wrapped.rows[0].gold;
+                        remoteExperience = wrapped.rows[0].xp;
+                        remoteLevel = wrapped.rows[0].level;
+                    }
+                }
+            }
+
+            yield return UpsertProgress(
+                Mathf.Max(remoteGold, pendingGuestGold),
+                Mathf.Max(remoteExperience, pendingGuestExperience),
+                Mathf.Max(remoteLevel, pendingGuestLevel));
+            pendingGuestGold = pendingGuestExperience = pendingGuestLevel = -1;
+            yield return LoadProgress();
         }
 
         private IEnumerator LoadProgress()
@@ -135,16 +329,22 @@ namespace CoffeeTown.Runtime
 
         private IEnumerator UpdateProgress(int gold, int experience, int level)
         {
-            var endpoint = $"{supabaseUrl}/rest/v1/user_progress?user_id=eq.{UnityWebRequest.EscapeURL(userId)}";
-            var json = JsonUtility.ToJson(new ProgressRow { gold = gold, xp = experience, level = level });
-            using (var request = new UnityWebRequest(endpoint, "PATCH"))
+            yield return UpsertProgress(gold, experience, level);
+        }
+
+        private IEnumerator UpsertProgress(int gold, int experience, int level)
+        {
+            var endpoint = $"{supabaseUrl}/rest/v1/user_progress?on_conflict=user_id";
+            var body = $"{{\"user_id\":\"{userId}\",\"gold\":{gold},\"xp\":{experience},\"level\":{level}}}";
+            using (var request = new UnityWebRequest(endpoint, "POST"))
             {
-                request.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(json));
+                request.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/json");
-                request.SetRequestHeader("Prefer", "return=minimal");
+                request.SetRequestHeader("Prefer", "resolution=merge-duplicates,return=minimal");
                 AddApiHeaders(request);
                 yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success) Debug.LogError($"[CoffeeTown.Auth] Progress upsert failed: {request.error} {request.downloadHandler.text}");
             }
         }
 

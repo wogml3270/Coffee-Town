@@ -23,6 +23,7 @@ namespace CoffeeTown.Runtime
         private Texture background;
         private string notice = string.Empty;
         private bool settingsOpenedInGame;
+        private int selectedStage = 1;
 
         public void Configure(Canvas gameplayCanvas, ShiftController controller, Font interfaceFont, Texture backgroundTexture)
         {
@@ -119,42 +120,56 @@ namespace CoffeeTown.Runtime
             Panel(new Vector2(0, 465), new Vector2(1920, 150), new Color32(26, 18, 22, 220));
             Label(auth.IsSignedIn ? $"{auth.DisplayName}의 COFFEE TOWN" : "COFFEE TOWN · GUEST", new Vector2(-520, 475), new Vector2(750, 60), 36, Cream, FontStyle.Bold);
             Label($"CAFE Lv.{shift.Level}   ·   {shift.Gold} G", new Vector2(580, 475), new Vector2(520, 55), 27, Coral, FontStyle.Bold);
-            Panel(new Vector2(-555, 30), new Vector2(570, 310), new Color32(35, 25, 29, 225));
-            Label("오늘의 영업", new Vector2(-555, 125), new Vector2(460, 48), 29, Cream, FontStyle.Bold);
-            Label("동네 손님에게 아메리카노 3잔을\n제시간에 완성해 단골을 만드세요.", new Vector2(-555, 45), new Vector2(490, 90), 22, Color.white, FontStyle.Normal);
-            Button("OPEN · 영업 준비", new Vector2(-555, -75), new Vector2(430, 76), Coral, ShowStages);
-            Button("설비 작업실", new Vector2(520, 100), new Vector2(390, 86), Sage, ShowShop);
-            Button("바리스타 기록", new Vector2(520, -20), new Vector2(390, 76), new Color32(101, 78, 71, 255), ShowProfile);
+            var hero = Panel(new Vector2(-500, 35), new Vector2(720, 420), new Color32(35, 25, 29, 235));
+            hero.gameObject.AddComponent<UiMotion>().Configure(false, .04f);
+            Label("CHAPTER 1", new Vector2(-500, 180), new Vector2(560, 38), 19, Coral, FontStyle.Bold);
+            Label("동네 카페의 아침", new Vector2(-500, 120), new Vector2(620, 62), 39, Cream, FontStyle.Bold);
+            Label("주문을 완성하고 카페 레벨을 올려\n새로운 영업 스테이지를 해금하세요.", new Vector2(-500, 35), new Vector2(600, 80), 21, Color.white, FontStyle.Normal);
+            Button("영업 스테이지 선택", new Vector2(-500, -105), new Vector2(520, 78), Coral, ShowStages);
+            var progressCard = Panel(new Vector2(430, 120), new Vector2(660, 250), new Color32(255, 238, 204, 242));
+            progressCard.gameObject.AddComponent<UiMotion>().Configure(false, .1f);
+            Label($"CAFE LEVEL {shift.Level}", new Vector2(430, 190), new Vector2(560, 45), 27, Ink, FontStyle.Bold);
+            Label($"XP {shift.Experience} / {shift.Level * 100}", new Vector2(430, 135), new Vector2(520, 35), 18, Ink, FontStyle.Normal);
+            ProgressBar(new Vector2(430, 80), new Vector2(520, 20), StageProgression.LevelProgress(shift.Experience, shift.Level), Coral);
+            Button("설비 업그레이드", new Vector2(280, -90), new Vector2(300, 72), Sage, ShowShop);
+            Button("바리스타 기록", new Vector2(590, -90), new Vector2(300, 72), new Color32(101, 78, 71, 255), ShowProfile);
             Button("설정", new Vector2(820, 475), new Vector2(170, 54), new Color32(74, 61, 64, 245), ShowSettings);
-            Label("CHAPTER 1 · 동네 카페의 아침", new Vector2(500, -125), new Vector2(500, 42), 22, Cream, FontStyle.Bold);
+            Label($"다음 스테이지 해금까지 CAFE Lv.{Mathf.Min(5, shift.Level + 1)}", new Vector2(430, -175), new Vector2(620, 40), 19, Cream, FontStyle.Normal);
             if (!auth.IsSignedIn) Button("진행 저장 연결", new Vector2(520, -215), new Vector2(390, 60), Cream, ShowTitle, Ink);
         }
 
         private void ShowStages()
         {
-            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1240, 850), new Color32(35, 25, 29, 244));
-            Label("STAGE SELECT", new Vector2(0, 350), new Vector2(600, 65), 44, Cream, FontStyle.Bold);
-            StageCard("1-1  첫 출근", "따뜻한 아메리카노 3잔\n제한시간 5:00", new Vector2(-390, 45), true);
-            StageCard("1-2  점심 러시", "아이스 아메리카노 해금\nCAFE Lv.2 필요", new Vector2(0, 45), shift.Level >= 2);
-            StageCard("1-3  라떼 연습", "스팀 완드와 우유 해금\nCAFE Lv.3 필요", new Vector2(390, 45), shift.Level >= 3);
-            Button("카페로 돌아가기", new Vector2(0, -340), new Vector2(420, 66), Sage, ShowHub);
+            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1510, 900), new Color32(28, 20, 24, 247));
+            Label("CHAPTER 1 · STAGE SELECT", new Vector2(0, 390), new Vector2(850, 65), 42, Cream, FontStyle.Bold);
+            Label("레벨을 올려 다음 영업을 해금하세요", new Vector2(0, 335), new Vector2(700, 40), 20, Coral, FontStyle.Normal);
+            for (var index = 1; index <= StageProgression.Count; index++)
+            {
+                var column = (index - 1) % 3;
+                var row = (index - 1) / 3;
+                StageCard(StageProgression.Get(index), new Vector2(-440 + column * 440, 120 - row * 285), StageProgression.IsUnlocked(index, shift.Level));
+            }
+            Button("카페로 돌아가기", new Vector2(0, -395), new Vector2(380, 58), Sage, ShowHub);
         }
 
-        private void StageCard(string title, string description, Vector2 position, bool unlocked)
+        private void StageCard(StageDefinition stage, Vector2 position, bool unlocked)
         {
-            var card = Panel(position, new Vector2(340, 470), unlocked ? new Color32(255, 238, 204, 245) : new Color32(76, 65, 67, 245));
-            Label(title, position + new Vector2(0, 140), new Vector2(310, 60), 29, unlocked ? Ink : Cream, FontStyle.Bold);
-            Label(description, position + new Vector2(0, 30), new Vector2(300, 110), 21, unlocked ? Ink : Color.gray, FontStyle.Normal);
-            if (unlocked) Button("영업 시작", position + new Vector2(0, -145), new Vector2(260, 64), Coral, StartStage);
-            else Label("LOCKED", position + new Vector2(0, -145), new Vector2(250, 55), 23, Color.gray, FontStyle.Bold);
+            var card = Panel(position, new Vector2(390, 250), unlocked ? new Color32(255, 238, 204, 248) : new Color32(66, 57, 60, 248));
+            card.gameObject.AddComponent<UiMotion>().Configure(false, stage.Number * .045f);
+            Label($"STAGE {stage.Number}", position + new Vector2(0, 88), new Vector2(330, 32), 17, unlocked ? Coral : Color.gray, FontStyle.Bold);
+            Label(stage.Title, position + new Vector2(0, 45), new Vector2(350, 44), 27, unlocked ? Ink : Cream, FontStyle.Bold);
+            Label($"{stage.Subtitle}\n주문 {stage.TargetOrders}건 · {Mathf.RoundToInt(stage.DurationSeconds / 60f)}분", position + new Vector2(0, -15), new Vector2(350, 72), 17, unlocked ? Ink : Color.gray, FontStyle.Normal);
+            if (unlocked) Button("영업 시작", position + new Vector2(0, -88), new Vector2(230, 48), Coral, () => StartStage(stage.Number));
+            else Label($"CAFE Lv.{stage.RequiredLevel} 필요", position + new Vector2(0, -88), new Vector2(280, 42), 17, Color.gray, FontStyle.Bold);
         }
 
-        private void StartStage()
+        private void StartStage(int stageNumber = 1)
         {
+            selectedStage = stageNumber;
             Time.timeScale = 1f;
             menuCanvas.gameObject.SetActive(false);
             gameCanvas.gameObject.SetActive(true);
-            shift.BeginShift();
+            shift.BeginShift(selectedStage);
         }
 
         public void OpenSettingsFromGame()
@@ -251,7 +266,9 @@ namespace CoffeeTown.Runtime
             menuCanvas.gameObject.SetActive(true);
             ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(760, 650), new Color32(35, 25, 29, 245));
             Label(success ? "SHIFT COMPLETE" : "SHIFT FAILED", new Vector2(0, 220), new Vector2(680, 70), 46, success ? Cream : Coral, FontStyle.Bold);
-            Label(success ? "첫 출근을 무사히 마쳤습니다" : "시간 안에 주문을 완성하지 못했습니다", new Vector2(0, 145), new Vector2(650, 45), 24, Color.white, FontStyle.Normal);
+            var stage = StageProgression.Get(selectedStage);
+            var stars = success ? StageProgression.Stars(shift.RemainingSeconds, stage.DurationSeconds) : 0;
+            Label(success ? $"STAGE {selectedStage} · {new string('★', stars)}{new string('☆', 3 - stars)}" : "시간 안에 주문을 완성하지 못했습니다", new Vector2(0, 145), new Vector2(650, 45), 24, success ? new Color32(247, 190, 76, 255) : Color.white, FontStyle.Bold);
             Label(success ? $"획득 골드  +{gold} G\n획득 경험치  +{experience} XP" : "이번 영업에서 획득한 보상은 소실되었습니다",
                 new Vector2(0, 25), new Vector2(620, 120), 28, success ? Cream : Color.white, FontStyle.Bold);
             Button("카페로 돌아가기", new Vector2(0, -145), new Vector2(480, 76), Coral, ShowHub);
@@ -319,6 +336,7 @@ namespace CoffeeTown.Runtime
 
         private void StartAuth(string provider)
         {
+            auth.SetGuestProgress(shift.Gold, shift.Experience, shift.Level);
             notice = auth.SignIn(provider) ? "브라우저에서 로그인을 완료하면 게임으로 돌아옵니다" : "Supabase 환경 설정을 찾지 못했습니다";
             ShowTitle();
         }
@@ -351,7 +369,20 @@ namespace CoffeeTown.Runtime
         {
             var image = new GameObject(value, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Image>();
             Rect(image.rectTransform, position, size); image.color = color; image.GetComponent<Button>().onClick.AddListener(action);
+            image.gameObject.AddComponent<UiMotion>().Configure(true, .03f);
             Label(value, position, size - new Vector2(20, 12), 24, textColor ?? Color.white, FontStyle.Bold);
+        }
+
+        private void ProgressBar(Vector2 position, Vector2 size, float progress, Color fillColor)
+        {
+            var track = Panel(position, size, new Color32(87, 69, 63, 255));
+            var fill = new GameObject("Progress Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            fill.rectTransform.SetParent(track, false);
+            fill.rectTransform.anchorMin = new Vector2(0f, 0f);
+            fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
+            fill.rectTransform.offsetMin = new Vector2(3f, 3f);
+            fill.rectTransform.offsetMax = new Vector2(-3f, -3f);
+            fill.color = fillColor;
         }
 
         private void Label(string value, Vector2 position, Vector2 size, int fontSize, Color color, FontStyle style)

@@ -1,0 +1,101 @@
+using CoffeeTown.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CoffeeTown.Runtime
+{
+    public sealed class InventorySlotView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+    {
+        public int Index { get; private set; }
+        public bool HasItem => controller != null && controller.HasInventoryItem(Index);
+
+        private ShiftController controller;
+        private RawImage icon;
+        private Text label;
+        private Canvas canvas;
+        private RawImage dragGhost;
+        private CanvasGroup sourceGroup;
+        private static InventorySlotView activeDrag;
+
+        public void Configure(int index, ShiftController owner, RawImage itemIcon, Text itemLabel, Canvas parentCanvas)
+        {
+            Index = index;
+            controller = owner;
+            icon = itemIcon;
+            label = itemLabel;
+            canvas = parentCanvas;
+            sourceGroup = GetComponent<CanvasGroup>();
+            if (sourceGroup == null) sourceGroup = gameObject.AddComponent<CanvasGroup>();
+            var motion = GetComponent<UiMotion>();
+            if (motion == null) motion = gameObject.AddComponent<UiMotion>();
+            motion.Configure(true, -1f);
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            var item = controller != null ? controller.GetInventoryItem(Index) : null;
+            icon.gameObject.SetActive(item.HasValue);
+            label.text = item.HasValue ? ShiftController.DisplayName(item.Value.Kind) : "비어 있음";
+            label.color = item.HasValue ? new Color32(255, 234, 199, 255) : new Color32(139, 122, 115, 255);
+            if (item.HasValue) icon.uvRect = ShiftController.ItemUv(item.Value.Kind);
+            if (item.HasValue && isActiveAndEnabled) GetComponent<UiMotion>()?.Pop(1.06f);
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (!HasItem) return;
+            if (activeDrag != null) activeDrag.CleanupDrag();
+            activeDrag = this;
+            var target = new GameObject("Dragged Item", typeof(RectTransform), typeof(RawImage), typeof(CanvasGroup));
+            target.transform.SetParent(canvas.transform, false);
+            dragGhost = target.GetComponent<RawImage>();
+            dragGhost.texture = icon.texture;
+            dragGhost.uvRect = icon.uvRect;
+            dragGhost.color = Color.white;
+            dragGhost.raycastTarget = false;
+            dragGhost.rectTransform.sizeDelta = new Vector2(78f, 78f);
+            target.GetComponent<CanvasGroup>().blocksRaycasts = false;
+            icon.color = new Color(1f, 1f, 1f, .35f);
+            sourceGroup.blocksRaycasts = false;
+            OnDrag(eventData);
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (dragGhost != null) dragGhost.rectTransform.position = eventData.position;
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            CleanupDrag();
+        }
+
+        public void OnDrop(PointerEventData eventData)
+        {
+            var source = eventData.pointerDrag != null ? eventData.pointerDrag.GetComponent<InventorySlotView>() : null;
+            if (source != null && source.Index != Index) controller.TryCombineInventory(source.Index, Index);
+        }
+
+        private void Update()
+        {
+            if (dragGhost != null && !Input.GetMouseButton(0) && Input.touchCount == 0) CleanupDrag();
+        }
+
+        private void OnDisable() => CleanupDrag();
+
+        private void CleanupDrag()
+        {
+            if (icon != null) icon.color = Color.white;
+            if (sourceGroup != null) sourceGroup.blocksRaycasts = true;
+            if (dragGhost != null)
+            {
+                dragGhost.gameObject.SetActive(false);
+                Destroy(dragGhost.gameObject);
+                dragGhost = null;
+            }
+            if (activeDrag == this) activeDrag = null;
+        }
+    }
+}

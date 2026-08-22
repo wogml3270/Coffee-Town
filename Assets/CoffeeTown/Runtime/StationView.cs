@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 
 namespace CoffeeTown.Runtime
 {
-    public sealed class StationView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    public sealed class StationView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler, IDropHandler
     {
         public StationId Station { get; private set; }
         public RectTransform RectTransform => (RectTransform)transform;
@@ -30,6 +30,9 @@ namespace CoffeeTown.Runtime
             equipmentRows = rows;
             progressFill = fill;
             stationName = name;
+            var motion = GetComponent<UiMotion>();
+            if (motion == null) motion = gameObject.AddComponent<UiMotion>();
+            motion.Configure(true, -1f);
             SetEquipmentState(0);
         }
 
@@ -42,12 +45,12 @@ namespace CoffeeTown.Runtime
             if (stationName != null) stationName.gameObject.SetActive(nearby);
         }
 
-        public void SetProgress(float normalized, bool timingZone = false)
+        public void SetProgress(float normalized, bool unused = false, string phase = "작업 중")
         {
             if (progressLabel != null)
             {
-                progressLabel.text = normalized <= 0f ? string.Empty : $"{Mathf.RoundToInt(normalized * 100f)}%";
-                progressLabel.color = timingZone ? new Color32(116, 220, 125, 255) : Color.white;
+                progressLabel.text = normalized <= 0f ? string.Empty : $"{phase} {Mathf.RoundToInt(normalized * 100f)}%";
+                progressLabel.color = Color.white;
             }
             SetEquipmentState(normalized <= 0f ? 0 : normalized >= .9f ? 2 : 1);
             if (equipmentImage != null)
@@ -59,9 +62,25 @@ namespace CoffeeTown.Runtime
             if (progressFill != null)
             {
                 progressFill.fillAmount = normalized;
-                progressFill.color = timingZone ? new Color32(102, 215, 116, 255) : new Color32(232, 156, 79, 255);
+                progressFill.color = new Color32(232, 156, 79, 255);
                 progressFill.transform.parent.gameObject.SetActive(normalized > 0f);
             }
+        }
+
+        public void SetCooldown(float normalized, float secondsRemaining)
+        {
+            if (progressLabel != null)
+            {
+                progressLabel.text = secondsRemaining <= 0f ? string.Empty : $"재사용 {secondsRemaining:0.0}s";
+                progressLabel.color = new Color32(221, 215, 204, 255);
+            }
+            if (progressFill != null)
+            {
+                progressFill.fillAmount = Mathf.Clamp01(1f - normalized);
+                progressFill.color = new Color32(113, 139, 153, 255);
+                progressFill.transform.parent.gameObject.SetActive(secondsRemaining > 0f);
+            }
+            if (secondsRemaining <= 0f) SetEquipmentState(0);
         }
 
         private void SetEquipmentState(int row)
@@ -78,14 +97,16 @@ namespace CoffeeTown.Runtime
         {
             var controller = FindFirstObjectByType<ShiftController>();
             if (controller == null) return;
-            if (controller.IsProcessing)
-            {
-                controller.TryLockTiming(this);
-                return;
-            }
+            controller.TryActivateGenerator(this);
+            GetComponent<UiMotion>()?.Pop();
+        }
 
-            var item = GameObject.Find("Work Item")?.GetComponent<RectTransform>();
-            if (item != null) controller.TryUseStation(this, item);
+        public void OnDrop(PointerEventData eventData)
+        {
+            var source = eventData.pointerDrag != null ? eventData.pointerDrag.GetComponent<InventorySlotView>() : null;
+            if (source == null) return;
+            var controller = FindFirstObjectByType<ShiftController>();
+            if (controller != null && controller.TryProcessInventory(source.Index, this)) GetComponent<UiMotion>()?.Pop(1.1f);
         }
 
         public void OnPointerEnter(PointerEventData eventData) => SetNearby(true);

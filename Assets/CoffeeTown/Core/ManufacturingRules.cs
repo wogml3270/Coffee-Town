@@ -15,40 +15,20 @@ namespace CoffeeTown.Core
 
             switch (state.Kind, station)
             {
-                case (WorkItemKind.WholeBeans, StationId.Grinder):
-                    nextKind = WorkItemKind.GroundCoffee;
-                    baseDuration = 8f;
-                    message = "원두 분쇄 완료";
-                    break;
-                case (WorkItemKind.GroundCoffee, StationId.Portafilter):
-                    nextKind = WorkItemKind.LoadedPortafilter;
-                    baseDuration = 2.5f;
-                    message = "포터필터 도징 완료";
-                    break;
-                case (WorkItemKind.LoadedPortafilter, StationId.Tamper):
-                    nextKind = WorkItemKind.TampedPortafilter;
-                    baseDuration = 4f;
-                    message = "탬핑 완료";
-                    break;
-                case (WorkItemKind.TampedPortafilter, StationId.EspressoMachine):
+                case (WorkItemKind.GroundCoffee, StationId.EspressoMachine):
                     nextKind = WorkItemKind.EspressoShot;
                     baseDuration = 12f;
-                    message = "에스프레소 추출 완료";
-                    break;
-                case (WorkItemKind.EspressoShot, StationId.HotCupShelf):
-                    nextKind = WorkItemKind.HotCupWithEspresso;
-                    baseDuration = 1.5f;
-                    message = "따뜻한 컵 준비 완료";
+                    message = "도징·탬핑·에스프레소 추출 완료";
                     break;
                 case (WorkItemKind.HotCupWithEspresso, StationId.HotWaterDispenser):
                     nextKind = WorkItemKind.HotAmericano;
                     baseDuration = 5f;
                     message = "따뜻한 아메리카노 완성";
                     break;
-                case (WorkItemKind.HotAmericano, StationId.ServeCounter):
-                    nextKind = WorkItemKind.Served;
-                    baseDuration = 1f;
-                    message = "주문 제공 완료";
+                case (WorkItemKind.Milk, StationId.SteamWand):
+                    nextKind = WorkItemKind.SteamedMilk;
+                    baseDuration = 7f;
+                    message = "우유 스팀 완료";
                     break;
                 default:
                     return new StationResult(false, state, 0f, "현재 재료에는 사용할 수 없는 설비입니다");
@@ -59,5 +39,27 @@ namespace CoffeeTown.Core
             var next = new WorkItemState(nextKind, state.Quality, state.Mistakes);
             return new StationResult(true, next, baseDuration * speedMultiplier, message);
         }
+
+        public static bool TryCombine(WorkItemState first, WorkItemState second, out WorkItemState combined)
+        {
+            if (Matches(first.Kind, second.Kind, WorkItemKind.EmptyHotCup, WorkItemKind.EspressoShot))
+            {
+                combined = Merge(first, second, WorkItemKind.HotCupWithEspresso);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.HotCupWithEspresso, WorkItemKind.SteamedMilk))
+            {
+                combined = Merge(first, second, WorkItemKind.CafeLatte);
+                return true;
+            }
+            combined = first;
+            return false;
+        }
+
+        private static bool Matches(WorkItemKind first, WorkItemKind second, WorkItemKind a, WorkItemKind b) =>
+            (first == a && second == b) || (first == b && second == a);
+
+        private static WorkItemState Merge(WorkItemState first, WorkItemState second, WorkItemKind output) =>
+            new WorkItemState(output, Math.Min(first.Quality, second.Quality), first.Mistakes + second.Mistakes);
     }
 }

@@ -2,25 +2,43 @@ namespace CoffeeTown.Core
 {
     public enum WorkItemKind
     {
-        WholeBeans,
         GroundCoffee,
-        LoadedPortafilter,
-        TampedPortafilter,
         EspressoShot,
+        EmptyHotCup,
         HotCupWithEspresso,
         HotAmericano,
+        Milk,
+        SteamedMilk,
+        CafeLatte,
+        Ice,
+        EmptyColdCup,
+        LemonSyrup,
+        Lemonade,
         Served
     }
 
     public enum StationId
     {
         Grinder,
-        Portafilter,
-        Tamper,
         EspressoMachine,
         HotCupShelf,
         HotWaterDispenser,
+        MilkFridge,
+        SteamWand,
+        IceMaker,
+        ColdCupShelf,
+        LemonSyrupDispenser,
         ServeCounter
+    }
+
+    public enum MenuKind
+    {
+        HotAmericano,
+        CafeLatte,
+        Lemonade,
+        IcedAmericano,
+        IcedCafeLatte,
+        GrapefruitAde
     }
 
     public readonly struct WorkItemState
@@ -36,7 +54,7 @@ namespace CoffeeTown.Core
             Mistakes = mistakes;
         }
 
-        public static WorkItemState NewOrder => new WorkItemState(WorkItemKind.WholeBeans, 1f, 0);
+        public static WorkItemState NewOrder => new WorkItemState(WorkItemKind.GroundCoffee, 1f, 0);
     }
 
     public readonly struct StationResult
