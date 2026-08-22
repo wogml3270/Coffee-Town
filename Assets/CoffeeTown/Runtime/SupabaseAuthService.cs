@@ -16,6 +16,7 @@ namespace CoffeeTown.Runtime
         public string AvatarUrl { get; private set; } = string.Empty;
         public event Action AuthChanged;
         public event Action<int, int, int> ProgressLoaded;
+        public event Action<string, int> UpgradeLoaded;
 
         private string supabaseUrl = string.Empty;
         private string anonKey = string.Empty;
@@ -217,6 +218,14 @@ namespace CoffeeTown.Runtime
             }
         }
 
+        public void SaveUpgrade(string upgradeId, int level)
+        {
+            if (IsSignedIn && !string.IsNullOrEmpty(userId) && !string.IsNullOrWhiteSpace(upgradeId))
+            {
+                StartCoroutine(UpsertUpgrade(upgradeId, Mathf.Max(0, level)));
+            }
+        }
+
         private void HandleDeepLink(string url)
         {
             var hashIndex = url.IndexOf('#');
@@ -272,6 +281,38 @@ namespace CoffeeTown.Runtime
 
                 AuthChanged?.Invoke();
                 StartCoroutine(MergeAndLoadProgress());
+                StartCoroutine(LoadUpgrades());
+            }
+        }
+
+        private IEnumerator LoadUpgrades()
+        {
+            var endpoint = $"{supabaseUrl}/rest/v1/user_upgrades?user_id=eq.{UnityWebRequest.EscapeURL(userId)}&select=upgrade_id,level";
+            using (var request = UnityWebRequest.Get(endpoint))
+            {
+                AddApiHeaders(request);
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success) yield break;
+                var wrapped = JsonUtility.FromJson<UpgradeRows>($"{{\"rows\":{request.downloadHandler.text}}}");
+                if (wrapped == null || wrapped.rows == null) yield break;
+                foreach (var row in wrapped.rows) UpgradeLoaded?.Invoke(row.upgrade_id, row.level);
+            }
+        }
+
+        private IEnumerator UpsertUpgrade(string upgradeId, int level)
+        {
+            var endpoint = $"{supabaseUrl}/rest/v1/user_upgrades?on_conflict=user_id,upgrade_id";
+            var escapedId = EscapeJson(upgradeId);
+            var body = $"{{\"user_id\":\"{userId}\",\"upgrade_id\":\"{escapedId}\",\"level\":{level}}}";
+            using (var request = new UnityWebRequest(endpoint, "POST"))
+            {
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "application/json");
+                request.SetRequestHeader("Prefer", "resolution=merge-duplicates,return=minimal");
+                AddApiHeaders(request);
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success) Debug.LogError($"[CoffeeTown.Auth] Upgrade upsert failed: {request.error} {request.downloadHandler.text}");
             }
         }
 
@@ -410,6 +451,8 @@ namespace CoffeeTown.Runtime
             return !string.IsNullOrWhiteSpace(second) ? second : fallback;
         }
 
+        private static string EscapeJson(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+
         [Serializable]
         private sealed class AuthUser
         {
@@ -428,6 +471,19 @@ namespace CoffeeTown.Runtime
         {
             public int gold;
             public int xp;
+            public int level;
+        }
+
+        [Serializable]
+        private sealed class UpgradeRows
+        {
+            public UpgradeRow[] rows;
+        }
+
+        [Serializable]
+        private sealed class UpgradeRow
+        {
+            public string upgrade_id;
             public int level;
         }
 

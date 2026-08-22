@@ -13,6 +13,16 @@ namespace CoffeeTown.Core
         Ice,
         EmptyColdCup,
         LemonSyrup,
+        GrapefruitSyrup,
+        SparklingWater,
+        ColdWater,
+        ColdCupWithIce,
+        IcedEspressoBase,
+        LemonadeBase,
+        GrapefruitAdeBase,
+        IcedAmericano,
+        IcedCafeLatte,
+        GrapefruitAde,
         Lemonade,
         Served
     }
@@ -28,6 +38,9 @@ namespace CoffeeTown.Core
         IceMaker,
         ColdCupShelf,
         LemonSyrupDispenser,
+        GrapefruitSyrupDispenser,
+        SparklingWaterDispenser,
+        ColdWaterDispenser,
         ServeCounter
     }
 

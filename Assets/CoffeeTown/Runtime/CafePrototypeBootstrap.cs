@@ -82,6 +82,12 @@ namespace CoffeeTown.Runtime
             CreateStation(StationId.HotCupShelf, "컵 디스펜서", new Vector2(145f, 305f), new Vector2(110f, 145f), cupArt, new Vector2(270f, 205f));
             CreateStation(StationId.HotWaterDispenser, "온수 디스펜서", new Vector2(255f, 290f), new Vector2(120f, 180f), hotWaterArt, new Vector2(200f, 240f));
             CreateStation(StationId.MilkFridge, "우유 냉장고", new Vector2(145f, 80f), new Vector2(230f, 125f), milkFridgeArt, new Vector2(420f, 250f));
+            CreateStation(StationId.IceMaker, "제빙기", new Vector2(-650f, 175f), new Vector2(105f, 105f), itemAtlas, new Vector2(82f, 82f), AtlasUv(3, 0, 4, 3));
+            CreateStation(StationId.ColdCupShelf, "아이스 컵", new Vector2(-650f, 55f), new Vector2(105f, 105f), itemAtlas, new Vector2(82f, 82f), AtlasUv(1, 1, 4, 3));
+            CreateStation(StationId.ColdWaterDispenser, "냉수 디스펜서", new Vector2(-650f, -65f), new Vector2(105f, 105f), itemAtlas, new Vector2(82f, 82f), AtlasUv(3, 2, 4, 3));
+            CreateStation(StationId.SparklingWaterDispenser, "탄산수", new Vector2(-650f, -185f), new Vector2(105f, 105f), itemAtlas, new Vector2(82f, 82f), AtlasUv(3, 2, 4, 3));
+            CreateStation(StationId.LemonSyrupDispenser, "레몬청", new Vector2(-520f, -275f), new Vector2(105f, 105f), itemAtlas, new Vector2(82f, 82f), AtlasUv(0, 0, 4, 3));
+            CreateStation(StationId.GrapefruitSyrupDispenser, "자몽청", new Vector2(-390f, -275f), new Vector2(105f, 105f), itemAtlas, new Vector2(82f, 82f), AtlasUv(1, 0, 4, 3));
             CreateStation(StationId.ServeCounter, "픽업 벨", new Vector2(510f, -205f), new Vector2(150f, 120f), bellArt, new Vector2(205f, 110f));
 
             var hintPanel = CreatePanel("Interaction Hint", canvasRect, new Vector2(0f, -502f), new Vector2(820f, 42f), new Color32(31, 22, 22, 225));
@@ -97,6 +103,11 @@ namespace CoffeeTown.Runtime
 
             var controller = gameObject.AddComponent<ShiftController>();
             controller.Configure(status, gold, level, timer, orderName, patienceFill);
+            foreach (var station in FindObjectsByType<StationView>(FindObjectsSortMode.None))
+            {
+                station.BindController(controller);
+                controller.RegisterStation(station);
+            }
             var inventoryPanel = CreatePanel("Inventory", canvasRect, new Vector2(0f, -420f), new Vector2(900f, 118f), new Color32(31, 22, 22, 238));
             CreateText("INVENTORY", inventoryPanel, new Vector2(-414f, 0f), new Vector2(92f, 90f), 13, new Color32(202, 178, 155, 255), FontStyle.Bold);
             for (var index = 0; index < 6; index++)
@@ -131,12 +142,12 @@ namespace CoffeeTown.Runtime
             eventSystem.transform.SetParent(transform, false);
         }
 
-        private void CreateStation(StationId id, string label, Vector2 position, Vector2 hitSize, Texture texture = null, Vector2 visualSize = default)
+        private void CreateStation(StationId id, string label, Vector2 position, Vector2 hitSize, Texture texture = null, Vector2 visualSize = default, Rect? visualUv = null)
         {
             RawImage visual = null;
             if (texture != null)
             {
-                visual = CreateRawImage($"{id} Art", canvasRect, position, visualSize == default ? hitSize : visualSize, texture, new Rect(0f, 0f, 1f, 1f));
+                visual = CreateRawImage($"{id} Art", canvasRect, position, visualSize == default ? hitSize : visualSize, texture, visualUv ?? new Rect(0f, 0f, 1f, 1f));
                 visual.raycastTarget = false;
             }
             var target = CreatePanel(id.ToString(), canvasRect, position, hitSize, Color.clear);

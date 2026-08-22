@@ -7,10 +7,11 @@ namespace CoffeeTown.Runtime
 {
     public sealed class QaPlaythroughDriver : MonoBehaviour
     {
-        public void Begin(ShiftController shift) => StartCoroutine(PlayBothMenus(shift));
+        public void Begin(ShiftController shift) => StartCoroutine(PlayAllUnlockedMenus(shift));
 
-        private IEnumerator PlayBothMenus(ShiftController shift)
+        private IEnumerator PlayAllUnlockedMenus(ShiftController shift)
         {
+            Time.timeScale = 10f;
             yield return new WaitForSeconds(.5f);
             yield return MakeEspressoBase(shift);
             shift.SetOrderForQa(MenuKind.HotAmericano);
@@ -25,10 +26,59 @@ namespace CoffeeTown.Runtime
             shift.SetOrderForQa(MenuKind.CafeLatte);
             yield return Serve(shift, WorkItemKind.CafeLatte);
 
-            Debug.Log($"[CoffeeTown.QA] BOTH MENUS COMPLETE. Served={shift.OrdersServed}, Gold={shift.Gold}");
+            yield return MakeIcedEspressoBase(shift);
+            yield return WaitForGeneratorReady(shift, StationId.ColdWaterDispenser, WorkItemKind.ColdWater);
+            Combine(shift, WorkItemKind.IcedEspressoBase, WorkItemKind.ColdWater, WorkItemKind.IcedAmericano);
+            shift.SetOrderForQa(MenuKind.IcedAmericano);
+            yield return Serve(shift, WorkItemKind.IcedAmericano);
+
+            yield return MakeAdeBase(shift, StationId.LemonSyrupDispenser, WorkItemKind.LemonSyrup, WorkItemKind.LemonadeBase);
+            yield return WaitForGeneratorReady(shift, StationId.SparklingWaterDispenser, WorkItemKind.SparklingWater);
+            Combine(shift, WorkItemKind.LemonadeBase, WorkItemKind.SparklingWater, WorkItemKind.Lemonade);
+            shift.SetOrderForQa(MenuKind.Lemonade);
+            yield return Serve(shift, WorkItemKind.Lemonade);
+
+            yield return MakeIcedEspressoBase(shift);
+            yield return WaitForGeneratorReady(shift, StationId.MilkFridge, WorkItemKind.Milk);
+            Combine(shift, WorkItemKind.IcedEspressoBase, WorkItemKind.Milk, WorkItemKind.IcedCafeLatte);
+            shift.SetOrderForQa(MenuKind.IcedCafeLatte);
+            yield return Serve(shift, WorkItemKind.IcedCafeLatte);
+
+            yield return MakeAdeBase(shift, StationId.GrapefruitSyrupDispenser, WorkItemKind.GrapefruitSyrup, WorkItemKind.GrapefruitAdeBase);
+            yield return WaitForGeneratorReady(shift, StationId.SparklingWaterDispenser, WorkItemKind.SparklingWater);
+            Combine(shift, WorkItemKind.GrapefruitAdeBase, WorkItemKind.SparklingWater, WorkItemKind.GrapefruitAde);
+            shift.SetOrderForQa(MenuKind.GrapefruitAde);
+            yield return Serve(shift, WorkItemKind.GrapefruitAde);
+
+            yield return MakeEspressoBase(shift);
+            shift.SetOrderForQa(MenuKind.HotAmericano);
+            yield return Process(shift, WorkItemKind.HotCupWithEspresso, StationId.HotWaterDispenser, WorkItemKind.HotAmericano);
+            yield return Serve(shift, WorkItemKind.HotAmericano);
+
+            Time.timeScale = 1f;
+            Debug.Log($"[CoffeeTown.QA] ALL STAGE MENUS COMPLETE. Served={shift.OrdersServed}, Gold={shift.Gold}");
             ScreenCapture.CaptureScreenshot("/private/tmp/coffee-town-playthrough.png");
             yield return new WaitForSeconds(1f);
             Application.Quit();
+        }
+
+        private IEnumerator MakeIcedEspressoBase(ShiftController shift)
+        {
+            yield return WaitForGeneratorReady(shift, StationId.Grinder, WorkItemKind.GroundCoffee);
+            yield return Process(shift, WorkItemKind.GroundCoffee, StationId.EspressoMachine, WorkItemKind.EspressoShot);
+            yield return WaitForGeneratorReady(shift, StationId.ColdCupShelf, WorkItemKind.EmptyColdCup);
+            yield return WaitForGeneratorReady(shift, StationId.IceMaker, WorkItemKind.Ice);
+            Combine(shift, WorkItemKind.EmptyColdCup, WorkItemKind.Ice, WorkItemKind.ColdCupWithIce);
+            Combine(shift, WorkItemKind.ColdCupWithIce, WorkItemKind.EspressoShot, WorkItemKind.IcedEspressoBase);
+        }
+
+        private IEnumerator MakeAdeBase(ShiftController shift, StationId syrupStation, WorkItemKind syrup, WorkItemKind output)
+        {
+            yield return WaitForGeneratorReady(shift, StationId.ColdCupShelf, WorkItemKind.EmptyColdCup);
+            yield return WaitForGeneratorReady(shift, StationId.IceMaker, WorkItemKind.Ice);
+            Combine(shift, WorkItemKind.EmptyColdCup, WorkItemKind.Ice, WorkItemKind.ColdCupWithIce);
+            yield return WaitForGeneratorReady(shift, syrupStation, syrup);
+            Combine(shift, WorkItemKind.ColdCupWithIce, syrup, output);
         }
 
         private IEnumerator MakeEspressoBase(ShiftController shift)
@@ -88,13 +138,13 @@ namespace CoffeeTown.Runtime
 
         private static StationView FindStation(StationId id)
         {
-            foreach (var station in FindObjectsByType<StationView>(FindObjectsSortMode.None)) if (station.Station == id) return station;
+            foreach (var station in FindObjectsByType<StationView>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (station.Station == id) return station;
             throw new System.InvalidOperationException($"Missing station: {id}");
         }
 
         private static InventorySlotView FindSlot(int index)
         {
-            foreach (var slot in FindObjectsByType<InventorySlotView>(FindObjectsSortMode.None)) if (slot.Index == index) return slot;
+            foreach (var slot in FindObjectsByType<InventorySlotView>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (slot.Index == index) return slot;
             throw new System.InvalidOperationException($"Missing inventory slot: {index}");
         }
 

@@ -35,17 +35,19 @@ namespace CoffeeTown.Runtime
 
         public void Refresh()
         {
+            var unlocked = controller != null && controller.IsInventorySlotUnlocked(Index);
             var item = controller != null ? controller.GetInventoryItem(Index) : null;
-            icon.gameObject.SetActive(item.HasValue);
-            label.text = item.HasValue ? ShiftController.DisplayName(item.Value.Kind) : "비어 있음";
-            label.color = item.HasValue ? new Color32(255, 234, 199, 255) : new Color32(139, 122, 115, 255);
+            icon.gameObject.SetActive(unlocked && item.HasValue);
+            label.text = !unlocked ? "잠김" : item.HasValue ? ShiftController.DisplayName(item.Value.Kind) : "비어 있음";
+            label.color = !unlocked ? new Color32(231, 111, 86, 255) : item.HasValue ? new Color32(255, 234, 199, 255) : new Color32(139, 122, 115, 255);
+            GetComponent<Image>().color = unlocked ? new Color32(65, 49, 46, 255) : new Color32(42, 35, 36, 245);
             if (item.HasValue) icon.uvRect = ShiftController.ItemUv(item.Value.Kind);
             if (item.HasValue && isActiveAndEnabled) GetComponent<UiMotion>()?.Pop(1.06f);
         }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (!HasItem) return;
+            if (!HasItem || !controller.IsInventorySlotUnlocked(Index)) return;
             if (activeDrag != null) activeDrag.CleanupDrag();
             activeDrag = this;
             var target = new GameObject("Dragged Item", typeof(RectTransform), typeof(RawImage), typeof(CanvasGroup));

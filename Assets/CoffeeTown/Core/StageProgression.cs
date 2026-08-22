@@ -12,9 +12,10 @@ namespace CoffeeTown.Core
         public float DurationSeconds { get; }
         public int GoldPerOrder { get; }
         public int ExperiencePerOrder { get; }
+        public MenuKind[] Menus { get; }
 
         public StageDefinition(int number, string title, string subtitle, int requiredLevel,
-            int targetOrders, float durationSeconds, int goldPerOrder, int experiencePerOrder)
+            int targetOrders, float durationSeconds, int goldPerOrder, int experiencePerOrder, params MenuKind[] menus)
         {
             Number = number;
             Title = title;
@@ -24,6 +25,7 @@ namespace CoffeeTown.Core
             DurationSeconds = durationSeconds;
             GoldPerOrder = goldPerOrder;
             ExperiencePerOrder = experiencePerOrder;
+            Menus = menus ?? Array.Empty<MenuKind>();
         }
     }
 
@@ -31,16 +33,34 @@ namespace CoffeeTown.Core
     {
         private static readonly StageDefinition[] Stages =
         {
-            new StageDefinition(1, "첫 영업", "아메리카노 · 카페라떼", 1, 3, 300f, 180, 35),
-            new StageDefinition(2, "오전 단골", "주문 속도가 조금 빨라집니다", 2, 4, 270f, 205, 42),
-            new StageDefinition(3, "점심 러시", "더 많은 주문 · 더 높은 보상", 3, 5, 255f, 235, 50),
-            new StageDefinition(4, "골든 아워", "설비 업그레이드가 중요해집니다", 4, 6, 240f, 270, 58),
-            new StageDefinition(5, "동네의 명물", "CHAPTER 1 최종 영업", 5, 7, 225f, 320, 70)
+            new StageDefinition(1, "첫 영업", "아메리카노 · 카페라떼", 1, 3, 300f, 180, 35,
+                MenuKind.HotAmericano, MenuKind.CafeLatte),
+            new StageDefinition(2, "차가운 첫 주문", "아이스 아메리카노 해금", 2, 4, 285f, 205, 42,
+                MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano),
+            new StageDefinition(3, "상큼한 오후", "레몬에이드 해금", 3, 5, 275f, 235, 50,
+                MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano, MenuKind.Lemonade),
+            new StageDefinition(4, "점심 러시", "아이스 카페라떼 해금", 4, 6, 265f, 270, 58,
+                MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano, MenuKind.Lemonade, MenuKind.IcedCafeLatte),
+            new StageDefinition(5, "동네의 명물", "자몽에이드 · CHAPTER 1 피날레", 5, 7, 255f, 320, 70,
+                MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano, MenuKind.Lemonade, MenuKind.IcedCafeLatte, MenuKind.GrapefruitAde)
         };
 
         public static int Count => Stages.Length;
         public static StageDefinition Get(int stageNumber) => Stages[Math.Max(0, Math.Min(Stages.Length - 1, stageNumber - 1))];
         public static bool IsUnlocked(int stageNumber, int cafeLevel) => cafeLevel >= Get(stageNumber).RequiredLevel;
+        public static bool IsStationUnlocked(StationId station, int stageNumber)
+        {
+            switch (station)
+            {
+                case StationId.IceMaker:
+                case StationId.ColdCupShelf:
+                case StationId.ColdWaterDispenser: return stageNumber >= 2;
+                case StationId.LemonSyrupDispenser:
+                case StationId.SparklingWaterDispenser: return stageNumber >= 3;
+                case StationId.GrapefruitSyrupDispenser: return stageNumber >= 5;
+                default: return true;
+            }
+        }
         public static int ExperienceFloor(int level) => Math.Max(0, level - 1) * 100;
         public static int ExperienceCeiling(int level) => Math.Max(1, level) * 100;
 

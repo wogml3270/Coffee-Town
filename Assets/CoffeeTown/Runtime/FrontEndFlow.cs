@@ -34,6 +34,7 @@ namespace CoffeeTown.Runtime
             auth = gameObject.AddComponent<SupabaseAuthService>();
             auth.AuthChanged += ShowHub;
             auth.ProgressLoaded += shift.ApplyPersistentProgress;
+            auth.UpgradeLoaded += shift.ApplyPersistentUpgrade;
             shift.ShiftFinished += ShowResult;
             CreateMenuCanvas();
             ShowTitle();
@@ -46,7 +47,7 @@ namespace CoffeeTown.Runtime
         private IEnumerator OpenQaStage()
         {
             yield return null;
-            StartStage();
+            StartStage(Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-playthrough") >= 0 ? 5 : 1);
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-qa-settings") >= 0)
             {
                 OpenSettingsFromGame();
@@ -74,6 +75,7 @@ namespace CoffeeTown.Runtime
         {
             if (auth != null) auth.AuthChanged -= ShowHub;
             if (auth != null && shift != null) auth.ProgressLoaded -= shift.ApplyPersistentProgress;
+            if (auth != null && shift != null) auth.UpgradeLoaded -= shift.ApplyPersistentUpgrade;
             if (shift != null) shift.ShiftFinished -= ShowResult;
         }
 
@@ -118,6 +120,10 @@ namespace CoffeeTown.Runtime
             ResetScreen();
             AddBackdrop();
             Panel(new Vector2(0, 465), new Vector2(1920, 150), new Color32(26, 18, 22, 220));
+            var hubAvatar = new GameObject("Hub Avatar", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            Rect(hubAvatar.rectTransform, new Vector2(-900, 475), new Vector2(72, 72));
+            hubAvatar.color = new Color32(210, 176, 146, 255);
+            if (auth.IsSignedIn && !string.IsNullOrEmpty(auth.AvatarUrl)) StartCoroutine(LoadAvatar(hubAvatar, auth.AvatarUrl));
             Label(auth.IsSignedIn ? $"{auth.DisplayName}의 COFFEE TOWN" : "COFFEE TOWN · GUEST", new Vector2(-520, 475), new Vector2(750, 60), 36, Cream, FontStyle.Bold);
             Label($"CAFE Lv.{shift.Level}   ·   {shift.Gold} G", new Vector2(580, 475), new Vector2(520, 55), 27, Coral, FontStyle.Bold);
             var hero = Panel(new Vector2(-500, 35), new Vector2(720, 420), new Color32(35, 25, 29, 235));
@@ -266,6 +272,7 @@ namespace CoffeeTown.Runtime
             menuCanvas.gameObject.SetActive(true);
             ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(760, 650), new Color32(35, 25, 29, 245));
             Label(success ? "SHIFT COMPLETE" : "SHIFT FAILED", new Vector2(0, 220), new Vector2(680, 70), 46, success ? Cream : Coral, FontStyle.Bold);
+            selectedStage = shift.CurrentStage;
             var stage = StageProgression.Get(selectedStage);
             var stars = success ? StageProgression.Stars(shift.RemainingSeconds, stage.DurationSeconds) : 0;
             Label(success ? $"STAGE {selectedStage} · {new string('★', stars)}{new string('☆', 3 - stars)}" : "시간 안에 주문을 완성하지 못했습니다", new Vector2(0, 145), new Vector2(650, 45), 24, success ? new Color32(247, 190, 76, 255) : Color.white, FontStyle.Bold);
@@ -276,34 +283,77 @@ namespace CoffeeTown.Runtime
 
         private void ShowShop()
         {
-            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1180, 850), new Color32(35, 25, 29, 244));
-            Label("CAFE SHOP", new Vector2(0, 330), new Vector2(600, 60), 43, Cream, FontStyle.Bold);
-            Label($"보유 골드  {shift.Gold} G", new Vector2(0, 270), new Vector2(480, 45), 25, Coral, FontStyle.Bold);
-            UpgradeCard(StationId.Grinder, "그라인더 모터", "분쇄 속도 향상", new Vector2(-360, 45), 1);
-            UpgradeCard(StationId.EspressoMachine, "추출 보일러", "샷 추출 속도 향상", new Vector2(0, 45), 1);
-            UpgradeCard(StationId.HotWaterDispenser, "온수 디스펜서", "물 공급 속도 향상", new Vector2(360, 45), 2);
-            Label("CAFE Lv.3 · 스팀 완드 해금    CAFE Lv.5 · 반자동 샷 추출 해금", new Vector2(0, -235), new Vector2(850, 45), 20, Cream, FontStyle.Normal);
-            Button("카페로 돌아가기", new Vector2(0, -330), new Vector2(420, 66), Coral, ShowHub);
+            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1540, 940), new Color32(35, 25, 29, 247));
+            Label("CAFE WORKSHOP", new Vector2(0, 405), new Vector2(700, 60), 43, Cream, FontStyle.Bold);
+            Label($"영업 전에 설비를 정비하세요   ·   보유 골드 {shift.Gold} G", new Vector2(0, 350), new Vector2(820, 45), 24, Coral, FontStyle.Bold);
+            UpgradeCard(StationId.Grinder, "그라인더 모터", "생성·재사용 시간 단축", new Vector2(-490, 155), 1);
+            UpgradeCard(StationId.EspressoMachine, "추출 보일러", "에스프레소 추출 단축", new Vector2(0, 155), 1);
+            UpgradeCard(StationId.SteamWand, "파워 스팀", "우유 스팀 시간 단축", new Vector2(490, 155), 2);
+            UtilityUpgradeCard("인벤토리 선반", $"슬롯 {shift.InventoryCapacity}/6", "보관 슬롯을 1칸 확장", new Vector2(-245, -150),
+                shift.InventoryUpgradeLevel, 2, shift.GetInventoryUpgradeCost(), 2, shift.TryUpgradeInventory);
+            UtilityUpgradeCard("반자동 그라인더", $"자동화 Lv.{shift.AutomationLevel}/3", "영업 중 원두 자동 보충", new Vector2(245, -150),
+                shift.AutomationLevel, 3, shift.GetAutomationUpgradeCost(), 5, shift.TryUpgradeAutomation);
+            Label("속도 업그레이드는 제조 시간과 생성기 쿨다운을 함께 줄입니다", new Vector2(0, -330), new Vector2(980, 38), 18, Cream, FontStyle.Normal);
+            Button("카페로 돌아가기", new Vector2(0, -405), new Vector2(420, 62), Coral, ShowHub);
         }
 
         private void UpgradeCard(StationId station, string title, string effect, Vector2 position, int requiredLevel)
         {
-            Panel(position, new Vector2(320, 390), new Color32(255, 238, 204, 242));
+            Panel(position, new Vector2(430, 260), new Color32(255, 238, 204, 242));
             var current = shift.GetUpgradeLevel(station);
-            Label(title, position + new Vector2(0, 125), new Vector2(290, 48), 25, Ink, FontStyle.Bold);
-            Label($"Lv.{current} / 5", position + new Vector2(0, 70), new Vector2(250, 40), 22, Coral, FontStyle.Bold);
-            Label(effect, position + new Vector2(0, 20), new Vector2(280, 50), 19, Ink, FontStyle.Normal);
+            Label(title, position + new Vector2(0, 82), new Vector2(390, 42), 24, Ink, FontStyle.Bold);
+            Label($"Lv.{current} / 5", position + new Vector2(0, 42), new Vector2(250, 34), 20, Coral, FontStyle.Bold);
+            Label(effect, position + new Vector2(0, 3), new Vector2(390, 38), 17, Ink, FontStyle.Normal);
             if (shift.Level < requiredLevel)
             {
-                Label($"CAFE Lv.{requiredLevel} 필요", position + new Vector2(0, -115), new Vector2(260, 55), 20, Color.gray, FontStyle.Bold);
+                Label($"CAFE Lv.{requiredLevel} 필요", position + new Vector2(0, -78), new Vector2(300, 48), 19, Color.gray, FontStyle.Bold);
                 return;
             }
             var cost = shift.GetUpgradeCost(station);
-            Button(current >= 5 ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -120), new Vector2(260, 62), current >= 5 ? Color.gray : Sage, () => {
-                if (current < 5) shift.TryUpgradeStation(station);
-                auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
+            Button(current >= 5 ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -82), new Vector2(280, 50), current >= 5 ? Color.gray : Sage, () => {
+                var purchased = current < 5 && shift.TryUpgradeStation(station);
+                if (purchased)
+                {
+                    auth.SaveUpgrade(UpgradeId(station), shift.GetUpgradeLevel(station));
+                    auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
+                }
                 ShowShop();
             });
+        }
+
+        private void UtilityUpgradeCard(string title, string levelText, string effect, Vector2 position,
+            int current, int maximum, int cost, int requiredLevel, Func<bool> purchase)
+        {
+            Panel(position, new Vector2(430, 260), new Color32(255, 238, 204, 242));
+            Label(title, position + new Vector2(0, 82), new Vector2(390, 42), 24, Ink, FontStyle.Bold);
+            Label(levelText, position + new Vector2(0, 42), new Vector2(300, 34), 20, Coral, FontStyle.Bold);
+            Label(effect, position + new Vector2(0, 3), new Vector2(390, 38), 17, Ink, FontStyle.Normal);
+            if (shift.Level < requiredLevel)
+            {
+                Label($"CAFE Lv.{requiredLevel} 필요", position + new Vector2(0, -78), new Vector2(300, 48), 19, Color.gray, FontStyle.Bold);
+                return;
+            }
+            Button(current >= maximum ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -82), new Vector2(280, 50), current >= maximum ? Color.gray : Sage, () => {
+                var purchased = current < maximum && purchase();
+                if (purchased)
+                {
+                    auth.SaveUpgrade(title == "인벤토리 선반" ? "inventory_storage" : "grinder_automation",
+                        title == "인벤토리 선반" ? shift.InventoryUpgradeLevel : shift.AutomationLevel);
+                    auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
+                }
+                ShowShop();
+            });
+        }
+
+        private static string UpgradeId(StationId station)
+        {
+            switch (station)
+            {
+                case StationId.Grinder: return "grinder_speed";
+                case StationId.EspressoMachine: return "espresso_speed";
+                case StationId.SteamWand: return "steam_speed";
+                default: return station.ToString().ToLowerInvariant() + "_speed";
+            }
         }
 
         private void ShowProfile()

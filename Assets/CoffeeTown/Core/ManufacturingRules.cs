@@ -52,6 +52,46 @@ namespace CoffeeTown.Core
                 combined = Merge(first, second, WorkItemKind.CafeLatte);
                 return true;
             }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.EmptyColdCup, WorkItemKind.Ice))
+            {
+                combined = Merge(first, second, WorkItemKind.ColdCupWithIce);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.ColdCupWithIce, WorkItemKind.EspressoShot))
+            {
+                combined = Merge(first, second, WorkItemKind.IcedEspressoBase);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.IcedEspressoBase, WorkItemKind.ColdWater))
+            {
+                combined = Merge(first, second, WorkItemKind.IcedAmericano);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.IcedEspressoBase, WorkItemKind.Milk))
+            {
+                combined = Merge(first, second, WorkItemKind.IcedCafeLatte);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.ColdCupWithIce, WorkItemKind.LemonSyrup))
+            {
+                combined = Merge(first, second, WorkItemKind.LemonadeBase);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.LemonadeBase, WorkItemKind.SparklingWater))
+            {
+                combined = Merge(first, second, WorkItemKind.Lemonade);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.ColdCupWithIce, WorkItemKind.GrapefruitSyrup))
+            {
+                combined = Merge(first, second, WorkItemKind.GrapefruitAdeBase);
+                return true;
+            }
+            if (Matches(first.Kind, second.Kind, WorkItemKind.GrapefruitAdeBase, WorkItemKind.SparklingWater))
+            {
+                combined = Merge(first, second, WorkItemKind.GrapefruitAde);
+                return true;
+            }
             combined = first;
             return false;
         }

@@ -19,6 +19,9 @@ namespace CoffeeTown.Runtime
         public int CurrentStage => currentStage.Number;
         public int TargetOrders => currentStage.TargetOrders;
         public float RemainingSeconds => remainingSeconds;
+        public int InventoryCapacity => Mathf.Min(inventory.Length, 4 + inventoryUpgradeLevel);
+        public int InventoryUpgradeLevel => inventoryUpgradeLevel;
+        public int AutomationLevel => automationLevel;
         public event Action ProgressChanged;
         public event Action<bool, int, int> ShiftFinished;
 
@@ -26,14 +29,28 @@ namespace CoffeeTown.Runtime
         private readonly Dictionary<StationId, float> readyTimes = new Dictionary<StationId, float>();
         private readonly HashSet<StationId> busyStations = new HashSet<StationId>();
         private readonly List<InventorySlotView> slotViews = new List<InventorySlotView>();
+        private readonly List<StationView> stationViews = new List<StationView>();
         private readonly WorkItemState?[] inventory = new WorkItemState?[6];
         private Text toastLabel, goldLabel, levelLabel, timerLabel, orderNameLabel;
         private Image patienceFill;
         private int gold = 150, experience, level = 1, ordersServed;
         private int shiftStartGold, shiftStartExperience, shiftStartLevel, toastVersion, reservedSlots;
+        private int inventoryUpgradeLevel, automationLevel;
+        private float nextAutomationAt;
         private StageDefinition currentStage = StageProgression.Get(1);
         private float remainingSeconds = 300f;
         private MenuKind currentOrder = MenuKind.HotAmericano;
+
+        private void Awake()
+        {
+            foreach (StationId station in Enum.GetValues(typeof(StationId)))
+            {
+                var value = PlayerPrefs.GetInt($"coffee-town.upgrade.{station}", 0);
+                if (value > 0) upgrades[station] = Mathf.Clamp(value, 0, 5);
+            }
+            inventoryUpgradeLevel = Mathf.Clamp(PlayerPrefs.GetInt("coffee-town.upgrade.inventory", 0), 0, 2);
+            automationLevel = Mathf.Clamp(PlayerPrefs.GetInt("coffee-town.upgrade.automation", 0), 0, 3);
+        }
 
         public void Configure(Text toast, Text goldText, Text levelText, Text timer, Text orderName, Image patience)
         {
@@ -42,6 +59,8 @@ namespace CoffeeTown.Runtime
         }
 
         public void RegisterInventorySlot(InventorySlotView view) { slotViews.Add(view); view.Refresh(); }
+        public void RegisterStation(StationView view) { stationViews.Add(view); view.SetUnlocked(StageProgression.IsStationUnlocked(view.Station, currentStage.Number)); }
+        public bool IsInventorySlotUnlocked(int index) => index >= 0 && index < InventoryCapacity;
         public bool HasInventoryItem(int index) => index >= 0 && index < inventory.Length && inventory[index].HasValue;
         public WorkItemState? GetInventoryItem(int index) => index >= 0 && index < inventory.Length ? inventory[index] : null;
         public int FindInventoryItem(WorkItemKind kind) { for (var i = 0; i < inventory.Length; i++) if (inventory[i]?.Kind == kind) return i; return -1; }
@@ -58,11 +77,20 @@ namespace CoffeeTown.Runtime
                 patienceFill.fillAmount = remainingSeconds / currentStage.DurationSeconds;
                 patienceFill.color = patienceFill.fillAmount < .2f ? new Color32(235, 82, 82, 255) : new Color32(231, 111, 86, 255);
             }
+            if (automationLevel > 0 && level >= 5 && Time.time >= nextAutomationAt)
+            {
+                nextAutomationAt = Time.time + Mathf.Max(2.5f, 8f - automationLevel * 1.5f);
+                if (FindInventoryItem(WorkItemKind.GroundCoffee) < 0 && FindInventoryItem(WorkItemKind.EspressoShot) < 0)
+                {
+                    var grinder = stationViews.Find(view => view.Station == StationId.Grinder);
+                    if (grinder != null) TryActivateGenerator(grinder);
+                }
+            }
         }
 
         public bool TryActivateGenerator(StationView station)
         {
-            if (!HasStarted || busyStations.Contains(station.Station)) return false;
+            if (!HasStarted || !StageProgression.IsStationUnlocked(station.Station, currentStage.Number) || busyStations.Contains(station.Station)) return false;
             if (!Generator(station.Station, out var output, out var production, out var cooldown)) return false;
             if (readyTimes.TryGetValue(station.Station, out var readyAt) && Time.time < readyAt)
             { ShowToast($"재사용까지 {readyAt - Time.time:0.0}초 남았습니다"); return false; }
@@ -75,7 +103,7 @@ namespace CoffeeTown.Runtime
 
         public bool TryProcessInventory(int slot, StationView station)
         {
-            if (!HasStarted || busyStations.Contains(station.Station) || !HasInventoryItem(slot)) return false;
+            if (!HasStarted || !StageProgression.IsStationUnlocked(station.Station, currentStage.Number) || busyStations.Contains(station.Station) || !HasInventoryItem(slot)) return false;
             if (station.Station == StationId.ServeCounter) return Serve(slot);
             var result = ManufacturingRules.UseStation(inventory[slot].Value, station.Station, GetUpgradeLevel(station.Station));
             if (!result.IsAccepted) { ShowToast(result.Message); return false; }
@@ -120,7 +148,7 @@ namespace CoffeeTown.Runtime
         private bool Serve(int slot)
         {
             var kind = inventory[slot].Value.Kind;
-            if (!((kind == WorkItemKind.HotAmericano && currentOrder == MenuKind.HotAmericano) || (kind == WorkItemKind.CafeLatte && currentOrder == MenuKind.CafeLatte)))
+            if (!MatchesOrder(kind, currentOrder))
             { ShowToast("현재 주문과 다른 음료입니다"); return false; }
             inventory[slot] = null; ordersServed++; gold += currentStage.GoldPerOrder; experience += currentStage.ExperiencePerOrder; RefreshInventory();
             while (experience >= level * 100) level++;
@@ -135,6 +163,8 @@ namespace CoffeeTown.Runtime
             StopAllCoroutines(); shiftStartGold = gold; shiftStartExperience = experience; shiftStartLevel = level;
             Array.Clear(inventory, 0, inventory.Length); readyTimes.Clear(); busyStations.Clear(); reservedSlots = 0; ordersServed = 0;
             remainingSeconds = currentStage.DurationSeconds; HasStarted = true; NextOrder(); RefreshAll();
+            nextAutomationAt = Time.time + 2f;
+            foreach (var station in stationViews) station.SetUnlocked(StageProgression.IsStationUnlocked(station.Station, currentStage.Number));
             ShowToast("생성기를 클릭해 재료를 준비하세요"); GameAudio.Instance?.Play("shift-open");
         }
 
@@ -142,6 +172,8 @@ namespace CoffeeTown.Runtime
         public void ApplyPersistentProgress(int g, int xp, int lv) { if (HasStarted) return; gold = Mathf.Max(0, g); experience = Mathf.Max(0, xp); level = Mathf.Max(1, lv); RefreshAll(); }
         public int GetUpgradeLevel(StationId station) => upgrades.TryGetValue(station, out var value) ? value : 0;
         public int GetUpgradeCost(StationId station) => 100 + GetUpgradeLevel(station) * 80;
+        public int GetInventoryUpgradeCost() => 450 + inventoryUpgradeLevel * 400;
+        public int GetAutomationUpgradeCost() => 1400 + automationLevel * 1100;
         public void UpgradeGrinder() => TryUpgradeStation(StationId.Grinder);
         public bool TryUpgradeStation(StationId station)
         {
@@ -149,7 +181,41 @@ namespace CoffeeTown.Runtime
             var cost = GetUpgradeCost(station);
             if (current >= 5) { ShowToast("이미 최고 단계입니다"); return false; }
             if (gold < cost) { ShowToast("골드가 부족합니다"); return false; }
-            gold -= cost; upgrades[station] = current + 1; RefreshAll(); return true;
+            gold -= cost; upgrades[station] = current + 1;
+            PlayerPrefs.SetInt($"coffee-town.upgrade.{station}", current + 1); PlayerPrefs.Save(); RefreshAll(); return true;
+        }
+
+        public bool TryUpgradeInventory()
+        {
+            if (inventoryUpgradeLevel >= 2) { ShowToast("인벤토리가 이미 최대입니다"); return false; }
+            var cost = GetInventoryUpgradeCost();
+            if (gold < cost) { ShowToast("골드가 부족합니다"); return false; }
+            gold -= cost; inventoryUpgradeLevel++; PlayerPrefs.SetInt("coffee-town.upgrade.inventory", inventoryUpgradeLevel); PlayerPrefs.Save(); RefreshAll(); return true;
+        }
+
+        public bool TryUpgradeAutomation()
+        {
+            if (level < 5) { ShowToast("CAFE Lv.5에서 자동화가 해금됩니다"); return false; }
+            if (automationLevel >= 3) { ShowToast("자동화가 이미 최대입니다"); return false; }
+            var cost = GetAutomationUpgradeCost();
+            if (gold < cost) { ShowToast("골드가 부족합니다"); return false; }
+            gold -= cost; automationLevel++; PlayerPrefs.SetInt("coffee-town.upgrade.automation", automationLevel); PlayerPrefs.Save(); RefreshAll(); return true;
+        }
+
+        public void ApplyPersistentUpgrade(string upgradeId, int value)
+        {
+            var safe = Mathf.Max(0, value);
+            switch (upgradeId)
+            {
+                case "grinder_speed": upgrades[StationId.Grinder] = Mathf.Clamp(safe, 0, 5); PlayerPrefs.SetInt("coffee-town.upgrade.Grinder", safe); break;
+                case "espresso_speed": upgrades[StationId.EspressoMachine] = Mathf.Clamp(safe, 0, 5); PlayerPrefs.SetInt("coffee-town.upgrade.EspressoMachine", safe); break;
+                case "steam_speed": upgrades[StationId.SteamWand] = Mathf.Clamp(safe, 0, 5); PlayerPrefs.SetInt("coffee-town.upgrade.SteamWand", safe); break;
+                case "inventory_storage": inventoryUpgradeLevel = Mathf.Clamp(safe, 0, 2); PlayerPrefs.SetInt("coffee-town.upgrade.inventory", inventoryUpgradeLevel); break;
+                case "grinder_automation": automationLevel = Mathf.Clamp(safe, 0, 3); PlayerPrefs.SetInt("coffee-town.upgrade.automation", automationLevel); break;
+                default: return;
+            }
+            PlayerPrefs.Save();
+            RefreshAll();
         }
 
         private void FinishShift(bool success)
@@ -159,9 +225,13 @@ namespace CoffeeTown.Runtime
             ShiftFinished?.Invoke(success, success ? earned : 0, success ? currentStage.ExperiencePerOrder * ordersServed : 0);
         }
 
-        private void NextOrder() => currentOrder = UnityEngine.Random.value < .5f ? MenuKind.HotAmericano : MenuKind.CafeLatte;
-        private int EmptySlot() { for (var i = 0; i < inventory.Length; i++) if (!inventory[i].HasValue) return i; return -1; }
-        private int EmptySlotCount() { var count = 0; for (var i = 0; i < inventory.Length; i++) if (!inventory[i].HasValue) count++; return count; }
+        private void NextOrder()
+        {
+            var menus = currentStage.Menus;
+            currentOrder = menus.Length == 0 ? MenuKind.HotAmericano : menus[UnityEngine.Random.Range(0, menus.Length)];
+        }
+        private int EmptySlot() { for (var i = 0; i < InventoryCapacity; i++) if (!inventory[i].HasValue) return i; return -1; }
+        private int EmptySlotCount() { var count = 0; for (var i = 0; i < InventoryCapacity; i++) if (!inventory[i].HasValue) count++; return count; }
         private void AddItem(WorkItemState item) { var slot = EmptySlot(); if (slot < 0) { ShowToast("인벤토리가 가득 찼습니다"); return; } inventory[slot] = item; RefreshInventory(); }
         private void RefreshInventory() { foreach (var view in slotViews) view.Refresh(); ProgressChanged?.Invoke(); }
         private void RefreshAll() { if (goldLabel != null) goldLabel.text = $"{gold} G"; if (levelLabel != null) levelLabel.text = $"STAGE {currentStage.Number}  ·  Lv.{level}  ·  XP {experience}/{level * 100}"; if (orderNameLabel != null) orderNameLabel.text = $"{MenuName(currentOrder)}  ·  {ordersServed + 1}/{TargetOrders}"; RefreshInventory(); }
@@ -177,11 +247,28 @@ namespace CoffeeTown.Runtime
                 case StationId.Grinder: output = WorkItemKind.GroundCoffee; production = 4f; cooldown = 6f; return true;
                 case StationId.HotCupShelf: output = WorkItemKind.EmptyHotCup; production = .8f; cooldown = 3f; return true;
                 case StationId.MilkFridge: output = WorkItemKind.Milk; production = 1f; cooldown = 4f; return true;
+                case StationId.IceMaker: output = WorkItemKind.Ice; production = 1.5f; cooldown = 5f; return true;
+                case StationId.ColdCupShelf: output = WorkItemKind.EmptyColdCup; production = .8f; cooldown = 3f; return true;
+                case StationId.ColdWaterDispenser: output = WorkItemKind.ColdWater; production = 1f; cooldown = 2.5f; return true;
+                case StationId.LemonSyrupDispenser: output = WorkItemKind.LemonSyrup; production = 1f; cooldown = 4f; return true;
+                case StationId.GrapefruitSyrupDispenser: output = WorkItemKind.GrapefruitSyrup; production = 1f; cooldown = 4f; return true;
+                case StationId.SparklingWaterDispenser: output = WorkItemKind.SparklingWater; production = 1.2f; cooldown = 3f; return true;
                 default: output = default; production = cooldown = 0f; return false;
             }
         }
 
-        public static string MenuName(MenuKind menu) => menu == MenuKind.CafeLatte ? "카페라떼" : "따뜻한 아메리카노";
+        public static string MenuName(MenuKind menu)
+        {
+            switch (menu)
+            {
+                case MenuKind.CafeLatte: return "카페라떼";
+                case MenuKind.IcedAmericano: return "아이스 아메리카노";
+                case MenuKind.IcedCafeLatte: return "아이스 카페라떼";
+                case MenuKind.Lemonade: return "레몬에이드";
+                case MenuKind.GrapefruitAde: return "자몽에이드";
+                default: return "따뜻한 아메리카노";
+            }
+        }
         public static string DisplayName(WorkItemKind kind)
         {
             switch (kind)
@@ -190,6 +277,12 @@ namespace CoffeeTown.Runtime
                 case WorkItemKind.EmptyHotCup: return "따뜻한 컵"; case WorkItemKind.HotCupWithEspresso: return "에스프레소 컵";
                 case WorkItemKind.HotAmericano: return "아메리카노"; case WorkItemKind.Milk: return "우유";
                 case WorkItemKind.SteamedMilk: return "스팀 우유"; case WorkItemKind.CafeLatte: return "카페라떼";
+                case WorkItemKind.Ice: return "얼음"; case WorkItemKind.EmptyColdCup: return "아이스 컵";
+                case WorkItemKind.ColdWater: return "차가운 물"; case WorkItemKind.SparklingWater: return "탄산수";
+                case WorkItemKind.ColdCupWithIce: return "얼음 컵"; case WorkItemKind.IcedEspressoBase: return "아이스 에스프레소";
+                case WorkItemKind.IcedAmericano: return "아이스 아메리카노"; case WorkItemKind.IcedCafeLatte: return "아이스 카페라떼";
+                case WorkItemKind.LemonSyrup: return "레몬청"; case WorkItemKind.LemonadeBase: return "레몬 베이스"; case WorkItemKind.Lemonade: return "레몬에이드";
+                case WorkItemKind.GrapefruitSyrup: return "자몽청"; case WorkItemKind.GrapefruitAdeBase: return "자몽 베이스"; case WorkItemKind.GrapefruitAde: return "자몽에이드";
                 default: return kind.ToString();
             }
         }
@@ -201,9 +294,21 @@ namespace CoffeeTown.Runtime
                 case WorkItemKind.EmptyHotCup: return Uv(1, 1); case WorkItemKind.HotCupWithEspresso: return Uv(2, 1);
                 case WorkItemKind.HotAmericano: return Uv(3, 1); case WorkItemKind.Milk: return Uv(0, 2);
                 case WorkItemKind.SteamedMilk: return Uv(1, 2); case WorkItemKind.CafeLatte: return Uv(2, 2);
+                case WorkItemKind.Ice: return Uv(3, 0); case WorkItemKind.EmptyColdCup: return Uv(1, 1);
+                case WorkItemKind.LemonSyrup: return Uv(0, 0); case WorkItemKind.GrapefruitSyrup: return Uv(1, 0);
+                case WorkItemKind.ColdWater: case WorkItemKind.SparklingWater: return Uv(3, 2);
+                case WorkItemKind.ColdCupWithIce: case WorkItemKind.IcedEspressoBase: return Uv(2, 1);
+                case WorkItemKind.IcedAmericano: case WorkItemKind.IcedCafeLatte: case WorkItemKind.Lemonade: case WorkItemKind.GrapefruitAde: return Uv(3, 1);
                 default: return Uv(3, 2);
             }
         }
+        private static bool MatchesOrder(WorkItemKind item, MenuKind menu) =>
+            (item == WorkItemKind.HotAmericano && menu == MenuKind.HotAmericano) ||
+            (item == WorkItemKind.CafeLatte && menu == MenuKind.CafeLatte) ||
+            (item == WorkItemKind.IcedAmericano && menu == MenuKind.IcedAmericano) ||
+            (item == WorkItemKind.IcedCafeLatte && menu == MenuKind.IcedCafeLatte) ||
+            (item == WorkItemKind.Lemonade && menu == MenuKind.Lemonade) ||
+            (item == WorkItemKind.GrapefruitAde && menu == MenuKind.GrapefruitAde);
         private static Rect Uv(int column, int row) => new Rect(column / 4f, 1f - (row + 1f) / 3f, .25f, 1f / 3f);
     }
 }

@@ -18,6 +18,8 @@ namespace CoffeeTown.Runtime
         private Image progressFill;
         private Image interactionArea;
         private Text stationName;
+        private ShiftController controller;
+        private bool unlocked = true;
 
         public void Configure(StationId station, Text label, RawImage equipment = null, int column = 0, int columns = 1, int rows = 1, Image fill = null, Text name = null)
         {
@@ -30,11 +32,28 @@ namespace CoffeeTown.Runtime
             equipmentRows = rows;
             progressFill = fill;
             stationName = name;
+            controller = FindFirstObjectByType<ShiftController>();
             var motion = GetComponent<UiMotion>();
             if (motion == null) motion = gameObject.AddComponent<UiMotion>();
             motion.Configure(true, -1f);
             SetEquipmentState(0);
         }
+
+        public void SetUnlocked(bool value)
+        {
+            unlocked = value;
+            if (equipmentImage != null) equipmentImage.gameObject.SetActive(value);
+            interactionArea.raycastTarget = value;
+            interactionArea.color = Color.clear;
+            if (!value)
+            {
+                if (stationName != null) stationName.gameObject.SetActive(false);
+                if (progressLabel != null) progressLabel.text = string.Empty;
+                if (progressFill != null) progressFill.transform.parent.gameObject.SetActive(false);
+            }
+        }
+
+        public void BindController(ShiftController owner) => controller = owner;
 
         public void SetNearby(bool nearby)
         {
@@ -95,8 +114,7 @@ namespace CoffeeTown.Runtime
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            var controller = FindFirstObjectByType<ShiftController>();
-            if (controller == null) return;
+            if (!unlocked || controller == null) return;
             controller.TryActivateGenerator(this);
             GetComponent<UiMotion>()?.Pop();
         }
@@ -105,11 +123,10 @@ namespace CoffeeTown.Runtime
         {
             var source = eventData.pointerDrag != null ? eventData.pointerDrag.GetComponent<InventorySlotView>() : null;
             if (source == null) return;
-            var controller = FindFirstObjectByType<ShiftController>();
-            if (controller != null && controller.TryProcessInventory(source.Index, this)) GetComponent<UiMotion>()?.Pop(1.1f);
+            if (unlocked && controller != null && controller.TryProcessInventory(source.Index, this)) GetComponent<UiMotion>()?.Pop(1.1f);
         }
 
-        public void OnPointerEnter(PointerEventData eventData) => SetNearby(true);
+        public void OnPointerEnter(PointerEventData eventData) { if (unlocked) SetNearby(true); }
         public void OnPointerExit(PointerEventData eventData) => SetNearby(false);
     }
 }
