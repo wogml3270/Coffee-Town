@@ -1,5 +1,7 @@
 using CoffeeTown.Core;
+using CoffeeTown.Runtime;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace CoffeeTown.Tests
 {
@@ -90,6 +92,77 @@ namespace CoffeeTown.Tests
             Assert.That(StageProgression.IsStationUnlocked(StationId.IceMaker, 2), Is.True);
             Assert.That(StageProgression.IsStationUnlocked(StationId.LemonSyrupDispenser, 2), Is.False);
             Assert.That(StageProgression.IsStationUnlocked(StationId.LemonSyrupDispenser, 3), Is.True);
+        }
+
+        [Test]
+        public void EveryStage_IsNinetySecondTimeAttack()
+        {
+            for (var stage = 1; stage <= StageProgression.Count; stage++)
+                Assert.That(StageProgression.Get(stage).DurationSeconds, Is.EqualTo(90f));
+        }
+
+        [Test]
+        public void Fever_ActivatesAtFiveSuccessfulOrders_AndTriplesGold()
+        {
+            var combo = 0;
+            for (var index = 0; index < FeverRules.RequiredCombo; index++)
+                combo = FeverRules.NextCombo(combo, true);
+
+            Assert.That(FeverRules.ShouldActivate(combo, false), Is.True);
+            Assert.That(FeverRules.Reward(180, true), Is.EqualTo(540));
+            Assert.That(FeverRules.DurationSeconds, Is.EqualTo(15f));
+        }
+
+        [Test]
+        public void FailedOrder_ResetsCombo()
+        {
+            Assert.That(FeverRules.NextCombo(4, false), Is.Zero);
+        }
+
+        [Test]
+        public void Contamination_IncreasesActionDurationByThirtyFivePercent()
+        {
+            Assert.That(GimmickRules.ApplyContamination(10f, false), Is.EqualTo(10f));
+            Assert.That(GimmickRules.ApplyContamination(10f, true), Is.EqualTo(13.5f).Within(.001f));
+        }
+
+        [Test]
+        public void EspressoMachine_OverheatsOnThirdUse()
+        {
+            var uses = GimmickRules.RegisterEspressoUse(0, out var overheated);
+            Assert.That(overheated, Is.False);
+            uses = GimmickRules.RegisterEspressoUse(uses, out overheated);
+            Assert.That(overheated, Is.False);
+            uses = GimmickRules.RegisterEspressoUse(uses, out overheated);
+            Assert.That(overheated, Is.True);
+            Assert.That(uses, Is.Zero);
+        }
+
+        [Test]
+        public void OverheatedMachine_RequiresFiveRepairTaps()
+        {
+            var remaining = GimmickRules.RepairTapCount;
+            for (var tap = 0; tap < GimmickRules.RepairTapCount; tap++)
+                remaining = GimmickRules.ApplyRepairTap(remaining);
+            Assert.That(remaining, Is.Zero);
+        }
+
+        [Test]
+        public void CafeTileMaps_FillReferenceFrame_AndChangePerStage()
+        {
+            var first = CafeTileMapView.Build(1);
+            var second = CafeTileMapView.Build(2);
+            try
+            {
+                Assert.That(first.width, Is.EqualTo(1920));
+                Assert.That(first.height, Is.EqualTo(1088));
+                Assert.That(second.GetPixel(16, 16), Is.Not.EqualTo(first.GetPixel(16, 16)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+            }
         }
 
         private static WorkItemState Item(WorkItemKind kind) => new WorkItemState(kind, 1f, 0);

@@ -6,6 +6,7 @@ using System.Net;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using CoffeeTown.Core;
 
 namespace CoffeeTown.Runtime
 {
@@ -14,9 +15,12 @@ namespace CoffeeTown.Runtime
         public bool IsSignedIn => !string.IsNullOrEmpty(accessToken);
         public string DisplayName { get; private set; } = "게스트 바리스타";
         public string AvatarUrl { get; private set; } = string.Empty;
+        public bool IsCloudSyncing { get; private set; }
         public event Action AuthChanged;
+        public event Action CloudDataLoaded;
         public event Action<int, int, int> ProgressLoaded;
         public event Action<string, int> UpgradeLoaded;
+        public event Action<UpgradeDefinition> UpgradeDefinitionLoaded;
 
         private string supabaseUrl = string.Empty;
         private string anonKey = string.Empty;
@@ -26,6 +30,7 @@ namespace CoffeeTown.Runtime
         private int pendingGuestGold = -1;
         private int pendingGuestExperience = -1;
         private int pendingGuestLevel = -1;
+        private int lastSettledSessionId = -1;
 #if UNITY_EDITOR
         private const string EditorRedirectUrl = "http://127.0.0.1:54321/auth/callback";
         private readonly object editorCallbackLock = new object();
@@ -46,6 +51,7 @@ namespace CoffeeTown.Runtime
 
             if (IsSignedIn)
             {
+                IsCloudSyncing = true;
                 StartCoroutine(LoadProfile());
             }
         }
@@ -203,19 +209,28 @@ namespace CoffeeTown.Runtime
         public void SignOut()
         {
             accessToken = string.Empty;
+            userId = string.Empty;
+            IsCloudSyncing = false;
             DisplayName = "게스트 바리스타";
             AvatarUrl = string.Empty;
             PlayerPrefs.DeleteKey("coffee-town.access-token");
             PlayerPrefs.DeleteKey("coffee-town.refresh-token");
+            PlayerPrefs.Save();
             AuthChanged?.Invoke();
         }
 
-        public void SaveProgress(int gold, int experience, int level)
+        public bool SaveSessionSettlement(int sessionId, int gold, int experience, int level)
         {
-            if (IsSignedIn && !string.IsNullOrEmpty(userId))
+            if (sessionId <= 0) return false;
+            if (!IsSignedIn || string.IsNullOrEmpty(userId))
             {
-                StartCoroutine(UpdateProgress(gold, experience, level));
+                SetGuestProgress(gold, experience, level);
+                return false;
             }
+            if (sessionId == lastSettledSessionId) return false;
+            lastSettledSessionId = sessionId;
+            StartCoroutine(UpdateProgress(gold, experience, level));
+            return true;
         }
 
         public void SaveUpgrade(string upgradeId, int level)
@@ -253,6 +268,7 @@ namespace CoffeeTown.Runtime
             PlayerPrefs.SetString("coffee-town.access-token", accessToken);
             if (!string.IsNullOrEmpty(refreshToken)) PlayerPrefs.SetString("coffee-town.refresh-token", refreshToken);
             PlayerPrefs.Save();
+            IsCloudSyncing = true;
             StartCoroutine(LoadProfile());
         }
 
@@ -265,6 +281,8 @@ namespace CoffeeTown.Runtime
                 yield return request.SendWebRequest();
                 if (request.result != UnityWebRequest.Result.Success)
                 {
+                    IsCloudSyncing = false;
+                    Debug.LogError($"[CoffeeTown.Auth] Profile load failed: {request.error} {request.downloadHandler.text}");
                     yield break;
                 }
 
@@ -279,9 +297,14 @@ namespace CoffeeTown.Runtime
                     }
                 }
 
+                // Progress and upgrades are deliberately loaded in order. The front end
+                // must not render stale PlayerPrefs data as if cloud hydration completed.
+                yield return MergeAndLoadProgress();
+                yield return LoadUpgradeCatalog();
+                yield return LoadUpgrades();
+                IsCloudSyncing = false;
                 AuthChanged?.Invoke();
-                StartCoroutine(MergeAndLoadProgress());
-                StartCoroutine(LoadUpgrades());
+                CloudDataLoaded?.Invoke();
             }
         }
 
@@ -292,10 +315,32 @@ namespace CoffeeTown.Runtime
             {
                 AddApiHeaders(request);
                 yield return request.SendWebRequest();
-                if (request.result != UnityWebRequest.Result.Success) yield break;
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogError($"[CoffeeTown.Auth] Upgrade load failed: {request.error} {request.downloadHandler.text}");
+                    yield break;
+                }
                 var wrapped = JsonUtility.FromJson<UpgradeRows>($"{{\"rows\":{request.downloadHandler.text}}}");
                 if (wrapped == null || wrapped.rows == null) yield break;
                 foreach (var row in wrapped.rows) UpgradeLoaded?.Invoke(row.upgrade_id, row.level);
+            }
+        }
+
+        private IEnumerator LoadUpgradeCatalog()
+        {
+            var endpoint = $"{supabaseUrl}/rest/v1/upgrades?select=id,station_id,name,description,effect_type,effect_value,max_level,base_cost,cost_multiplier,unlock_level&order=unlock_level.asc";
+            using (var request = UnityWebRequest.Get(endpoint))
+            {
+                AddApiHeaders(request);
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogError($"[CoffeeTown.Auth] Upgrade catalog load failed: {request.error} {request.downloadHandler.text}");
+                    yield break;
+                }
+                var wrapped = JsonUtility.FromJson<UpgradeDefinitionRows>($"{{\"rows\":{request.downloadHandler.text}}}");
+                if (wrapped == null || wrapped.rows == null) yield break;
+                foreach (var definition in wrapped.rows) UpgradeDefinitionLoaded?.Invoke(definition);
             }
         }
 
@@ -478,6 +523,12 @@ namespace CoffeeTown.Runtime
         private sealed class UpgradeRows
         {
             public UpgradeRow[] rows;
+        }
+
+        [Serializable]
+        private sealed class UpgradeDefinitionRows
+        {
+            public UpgradeDefinition[] rows;
         }
 
         [Serializable]

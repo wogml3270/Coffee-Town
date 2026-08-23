@@ -14,8 +14,10 @@ namespace CoffeeTown.Runtime
         private RawImage icon;
         private Text label;
         private Canvas canvas;
+        private Texture defaultAtlas;
         private RawImage dragGhost;
         private CanvasGroup sourceGroup;
+        private PixelFrameAnimator frameAnimator;
         private static InventorySlotView activeDrag;
 
         public void Configure(int index, ShiftController owner, RawImage itemIcon, Text itemLabel, Canvas parentCanvas)
@@ -25,11 +27,15 @@ namespace CoffeeTown.Runtime
             icon = itemIcon;
             label = itemLabel;
             canvas = parentCanvas;
+            defaultAtlas = itemIcon.texture;
+            frameAnimator = itemIcon.GetComponent<PixelFrameAnimator>();
+            if (frameAnimator == null) frameAnimator = itemIcon.gameObject.AddComponent<PixelFrameAnimator>();
+            frameAnimator.Configure(3, 6f);
             sourceGroup = GetComponent<CanvasGroup>();
             if (sourceGroup == null) sourceGroup = gameObject.AddComponent<CanvasGroup>();
             var motion = GetComponent<UiMotion>();
             if (motion == null) motion = gameObject.AddComponent<UiMotion>();
-            motion.Configure(true, -1f);
+            motion.Configure(false, -1f);
             Refresh();
         }
 
@@ -38,10 +44,16 @@ namespace CoffeeTown.Runtime
             var unlocked = controller != null && controller.IsInventorySlotUnlocked(Index);
             var item = controller != null ? controller.GetInventoryItem(Index) : null;
             icon.gameObject.SetActive(unlocked && item.HasValue);
+            frameAnimator?.SetWorking(item.HasValue);
             label.text = !unlocked ? "잠김" : item.HasValue ? ShiftController.DisplayName(item.Value.Kind) : "비어 있음";
             label.color = !unlocked ? new Color32(231, 111, 86, 255) : item.HasValue ? new Color32(255, 234, 199, 255) : new Color32(139, 122, 115, 255);
             GetComponent<Image>().color = unlocked ? new Color32(65, 49, 46, 255) : new Color32(42, 35, 36, 245);
-            if (item.HasValue) icon.uvRect = ShiftController.ItemUv(item.Value.Kind);
+            if (item.HasValue)
+            {
+                var visual = ItemVisualCatalog.Get(item.Value.Kind, defaultAtlas);
+                icon.texture = visual.Texture;
+                icon.uvRect = visual.Uv;
+            }
             if (item.HasValue && isActiveAndEnabled) GetComponent<UiMotion>()?.Pop(1.06f);
         }
 

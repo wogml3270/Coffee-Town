@@ -1,7 +1,6 @@
 using System.Collections;
 using System;
 using UnityEngine;
-using UnityEngine.Networking;
 using CoffeeTown.Core;
 using UnityEngine.UI;
 
@@ -19,22 +18,23 @@ namespace CoffeeTown.Runtime
         private Canvas menuCanvas;
         private RectTransform root;
         private ShiftController shift;
-        private SupabaseAuthService auth;
+        private BaristaCharacterView baristaView;
         private Texture background;
-        private string notice = string.Empty;
         private bool settingsOpenedInGame;
         private int selectedStage = 1;
+        private const string GoldKey = "coffee-town.progress.gold";
+        private const string ExperienceKey = "coffee-town.progress.experience";
+        private const string LevelKey = "coffee-town.progress.level";
 
-        public void Configure(Canvas gameplayCanvas, ShiftController controller, Font interfaceFont, Texture backgroundTexture)
+        public void Configure(Canvas gameplayCanvas, ShiftController controller, Font interfaceFont, Texture backgroundTexture, BaristaCharacterView characterView)
         {
             gameCanvas = gameplayCanvas;
             shift = controller;
             font = interfaceFont;
             background = backgroundTexture;
-            auth = gameObject.AddComponent<SupabaseAuthService>();
-            auth.AuthChanged += ShowHub;
-            auth.ProgressLoaded += shift.ApplyPersistentProgress;
-            auth.UpgradeLoaded += shift.ApplyPersistentUpgrade;
+            baristaView = characterView;
+            LoadLocalProgress();
+            shift.ProgressChanged += RefreshVisibleProgress;
             shift.ShiftFinished += ShowResult;
             CreateMenuCanvas();
             ShowTitle();
@@ -73,10 +73,17 @@ namespace CoffeeTown.Runtime
 
         private void OnDestroy()
         {
-            if (auth != null) auth.AuthChanged -= ShowHub;
-            if (auth != null && shift != null) auth.ProgressLoaded -= shift.ApplyPersistentProgress;
-            if (auth != null && shift != null) auth.UpgradeLoaded -= shift.ApplyPersistentUpgrade;
+            if (shift != null) shift.ProgressChanged -= RefreshVisibleProgress;
             if (shift != null) shift.ShiftFinished -= ShowResult;
+        }
+
+        private void RefreshVisibleProgress()
+        {
+            if (menuCanvas != null && menuCanvas.gameObject.activeSelf && !settingsOpenedInGame)
+            {
+                // Rebuild the hub so level, gold, XP and loaded upgrade values never remain stale.
+                ShowHub();
+            }
         }
 
         public void ExitShift()
@@ -103,16 +110,31 @@ namespace CoffeeTown.Runtime
         {
             ResetScreen();
             AddBackdrop();
-            Panel(new Vector2(0, 365), new Vector2(1920, 350), new Color32(26, 18, 22, 190));
-            Label("COFFEE TOWN", new Vector2(0, 405), new Vector2(900, 110), 76, Cream, FontStyle.Bold);
-            Label("첫 출근 · 낡은 동네 카페를 다시 열어 보세요", new Vector2(0, 315), new Vector2(800, 50), 27, Color.white, FontStyle.Normal);
-            Panel(new Vector2(0, -380), new Vector2(1920, 320), new Color32(26, 18, 22, 220));
-            Button("카페 문 열기 · 게스트 체험", new Vector2(0, -300), new Vector2(620, 86), Coral, ShowHub);
-            Button("카카오 로그인", new Vector2(-210, -410), new Vector2(380, 66), new Color32(254, 229, 0, 255), () => StartAuth("kakao"), Ink);
-            Button("Google 로그인", new Vector2(210, -410), new Vector2(380, 66), Color.white, () => StartAuth("google"), Ink);
-            Button("설정", new Vector2(720, -455), new Vector2(210, 58), new Color32(74, 61, 64, 245), ShowSettings);
-            Label(string.IsNullOrEmpty(notice) ? "로그인하면 성장 데이터와 상점 구매가 저장됩니다" : notice,
-                new Vector2(0, -485), new Vector2(760, 45), 18, Cream, FontStyle.Normal);
+            var ambient = root.GetComponent<IntroAmbientVfx>();
+            if (ambient == null) ambient = root.gameObject.AddComponent<IntroAmbientVfx>();
+            ambient.Configure(root);
+            Panel(new Vector2(500, 40), new Vector2(880, 700), new Color32(30, 45, 38, 178));
+            Panel(new Vector2(500, -255), new Vector2(980, 110), new Color32(91, 58, 39, 245));
+            var jieunSheet = BaristaCharacterCatalog.LoadSheet(BaristaCharacterId.Jieun);
+            var jaeheeSheet = BaristaCharacterCatalog.LoadSheet(BaristaCharacterId.Jaehee);
+            Panel(new Vector2(320, -20), new Vector2(300, 470), Color.black);
+            Panel(new Vector2(680, -20), new Vector2(300, 470), Color.black);
+            Picture("Jieun Barista", jieunSheet, BaristaCharacterCatalog.PoseUv(0, 0), new Vector2(320, -20), new Vector2(282, 442), .16f);
+            Picture("Jaehee Barista", jaeheeSheet, BaristaCharacterCatalog.PoseUv(0, 0), new Vector2(680, -20), new Vector2(282, 442), .22f);
+            Label("지은", new Vector2(320, 245), new Vector2(250, 42), 22, Cream, FontStyle.Bold);
+            Label("재희", new Vector2(680, 245), new Vector2(250, 42), 22, Cream, FontStyle.Bold);
+            Label("오늘의 바리스타", new Vector2(500, 315), new Vector2(500, 50), 25, Cream, FontStyle.Bold);
+            Label("선택한 캐릭터로 주문을 완성하세요", new Vector2(500, 275), new Vector2(620, 38), 18, new Color32(226, 181, 119, 255), FontStyle.Normal);
+            Panel(new Vector2(-560, 40), new Vector2(700, 1080), new Color32(22, 17, 20, 222));
+            Label("A COZY CAFE MANAGEMENT GAME", new Vector2(-575, 330), new Vector2(560, 34), 17, Coral, FontStyle.Bold);
+            Label("COFFEE\nTOWN", new Vector2(-575, 175), new Vector2(610, 250), 82, Cream, FontStyle.Bold);
+            Label("작은 카운터에서 시작해\n나만의 카페 거리를 완성하세요", new Vector2(-575, -20), new Vector2(570, 90), 25, Color.white, FontStyle.Normal);
+            var startCard = Panel(new Vector2(-575, -270), new Vector2(610, 300), new Color32(255, 238, 204, 245));
+            startCard.gameObject.AddComponent<UiMotion>().Configure(false, .08f);
+            Button("카페 열기", new Vector2(-575, -245), new Vector2(520, 82), Coral, ShowHub);
+            Button("설정", new Vector2(820, -465), new Vector2(170, 54), new Color32(44, 35, 37, 230), ShowSettings);
+            Label("골드 · 성장 · 캐릭터 · 업그레이드는 이 기기에 자동 저장됩니다",
+                new Vector2(-575, -355), new Vector2(590, 42), 17, Cream, FontStyle.Normal);
         }
 
         private void ShowHub()
@@ -121,17 +143,22 @@ namespace CoffeeTown.Runtime
             AddBackdrop();
             Panel(new Vector2(0, 465), new Vector2(1920, 150), new Color32(26, 18, 22, 220));
             var hubAvatar = new GameObject("Hub Avatar", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            Rect(hubAvatar.rectTransform, new Vector2(-900, 475), new Vector2(72, 72));
-            hubAvatar.color = new Color32(210, 176, 146, 255);
-            if (auth.IsSignedIn && !string.IsNullOrEmpty(auth.AvatarUrl)) StartCoroutine(LoadAvatar(hubAvatar, auth.AvatarUrl));
-            Label(auth.IsSignedIn ? $"{auth.DisplayName}의 COFFEE TOWN" : "COFFEE TOWN · GUEST", new Vector2(-520, 475), new Vector2(750, 60), 36, Cream, FontStyle.Bold);
+            Rect(hubAvatar.rectTransform, new Vector2(-900, 475), new Vector2(54, 72));
+            hubAvatar.texture = BaristaCharacterCatalog.LoadSheet(BaristaCharacterCatalog.Selected);
+            hubAvatar.uvRect = BaristaCharacterCatalog.PoseUv(0, 0);
+            hubAvatar.color = Color.white;
+            Label($"{BaristaCharacterCatalog.DisplayName(BaristaCharacterCatalog.Selected)}의 COFFEE TOWN", new Vector2(-520, 475), new Vector2(750, 60), 36, Cream, FontStyle.Bold);
             Label($"CAFE Lv.{shift.Level}   ·   {shift.Gold} G", new Vector2(580, 475), new Vector2(520, 55), 27, Coral, FontStyle.Bold);
             var hero = Panel(new Vector2(-500, 35), new Vector2(720, 420), new Color32(35, 25, 29, 235));
             hero.gameObject.AddComponent<UiMotion>().Configure(false, .04f);
-            Label("CHAPTER 1", new Vector2(-500, 180), new Vector2(560, 38), 19, Coral, FontStyle.Bold);
-            Label("동네 카페의 아침", new Vector2(-500, 120), new Vector2(620, 62), 39, Cream, FontStyle.Bold);
-            Label("주문을 완성하고 카페 레벨을 올려\n새로운 영업 스테이지를 해금하세요.", new Vector2(-500, 35), new Vector2(600, 80), 21, Color.white, FontStyle.Normal);
-            Button("영업 스테이지 선택", new Vector2(-500, -105), new Vector2(520, 78), Coral, ShowStages);
+            var selectedBarista = BaristaCharacterCatalog.Selected;
+            Panel(new Vector2(-720, 35), new Vector2(260, 360), Color.black);
+            Picture("Selected Barista Preview", BaristaCharacterCatalog.LoadSheet(selectedBarista), BaristaCharacterCatalog.PoseUv(0, 0), new Vector2(-720, 35), new Vector2(245, 345), .08f);
+            Label("CHAPTER 1", new Vector2(-410, 180), new Vector2(360, 38), 19, Coral, FontStyle.Bold);
+            Label("동네 카페의 아침", new Vector2(-410, 120), new Vector2(390, 62), 34, Cream, FontStyle.Bold);
+            Label($"오늘의 바리스타 · {BaristaCharacterCatalog.DisplayName(selectedBarista)}\n주문을 완성해 새 영업을 해금하세요.", new Vector2(-410, 40), new Vector2(390, 76), 19, Color.white, FontStyle.Normal);
+            Button("영업 선택", new Vector2(-430, -105), new Vector2(300, 68), Coral, ShowStages);
+            Button("캐릭터", new Vector2(-700, -105), new Vector2(190, 68), new Color32(101, 78, 71, 255), ShowProfile);
             var progressCard = Panel(new Vector2(430, 120), new Vector2(660, 250), new Color32(255, 238, 204, 242));
             progressCard.gameObject.AddComponent<UiMotion>().Configure(false, .1f);
             Label($"CAFE LEVEL {shift.Level}", new Vector2(430, 190), new Vector2(560, 45), 27, Ink, FontStyle.Bold);
@@ -141,7 +168,6 @@ namespace CoffeeTown.Runtime
             Button("바리스타 기록", new Vector2(590, -90), new Vector2(300, 72), new Color32(101, 78, 71, 255), ShowProfile);
             Button("설정", new Vector2(820, 475), new Vector2(170, 54), new Color32(74, 61, 64, 245), ShowSettings);
             Label($"다음 스테이지 해금까지 CAFE Lv.{Mathf.Min(5, shift.Level + 1)}", new Vector2(430, -175), new Vector2(620, 40), 19, Cream, FontStyle.Normal);
-            if (!auth.IsSignedIn) Button("진행 저장 연결", new Vector2(520, -215), new Vector2(390, 60), Cream, ShowTitle, Ink);
         }
 
         private void ShowStages()
@@ -175,6 +201,7 @@ namespace CoffeeTown.Runtime
             Time.timeScale = 1f;
             menuCanvas.gameObject.SetActive(false);
             gameCanvas.gameObject.SetActive(true);
+            baristaView?.SetSelectedCharacter(BaristaCharacterCatalog.Selected, false);
             shift.BeginShift(selectedStage);
         }
 
@@ -267,16 +294,17 @@ namespace CoffeeTown.Runtime
 
         private void ShowResult(bool success, int gold, int experience)
         {
-            if (success) auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
+            // Persist once after the timed session settles; moment-to-moment play stays memory-only.
+            SaveLocalProgress();
             gameCanvas.gameObject.SetActive(false);
             menuCanvas.gameObject.SetActive(true);
             ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(760, 650), new Color32(35, 25, 29, 245));
-            Label(success ? "SHIFT COMPLETE" : "SHIFT FAILED", new Vector2(0, 220), new Vector2(680, 70), 46, success ? Cream : Coral, FontStyle.Bold);
+            Label(success ? "SHIFT COMPLETE" : "SHIFT ENDED", new Vector2(0, 220), new Vector2(680, 70), 46, success ? Cream : Coral, FontStyle.Bold);
             selectedStage = shift.CurrentStage;
             var stage = StageProgression.Get(selectedStage);
             var stars = success ? StageProgression.Stars(shift.RemainingSeconds, stage.DurationSeconds) : 0;
             Label(success ? $"STAGE {selectedStage} · {new string('★', stars)}{new string('☆', 3 - stars)}" : "시간 안에 주문을 완성하지 못했습니다", new Vector2(0, 145), new Vector2(650, 45), 24, success ? new Color32(247, 190, 76, 255) : Color.white, FontStyle.Bold);
-            Label(success ? $"획득 골드  +{gold} G\n획득 경험치  +{experience} XP" : "이번 영업에서 획득한 보상은 소실되었습니다",
+            Label($"획득 골드  +{gold} G\n획득 경험치  +{experience} XP",
                 new Vector2(0, 25), new Vector2(620, 120), 28, success ? Cream : Color.white, FontStyle.Bold);
             Button("카페로 돌아가기", new Vector2(0, -145), new Vector2(480, 76), Coral, ShowHub);
         }
@@ -299,10 +327,18 @@ namespace CoffeeTown.Runtime
 
         private void UpgradeCard(StationId station, string title, string effect, Vector2 position, int requiredLevel)
         {
+            var cloudDefinition = shift.GetUpgradeDefinition(UpgradeId(station));
+            if (cloudDefinition != null)
+            {
+                title = cloudDefinition.name;
+                effect = cloudDefinition.description;
+                requiredLevel = cloudDefinition.unlock_level;
+            }
             Panel(position, new Vector2(430, 260), new Color32(255, 238, 204, 242));
             var current = shift.GetUpgradeLevel(station);
+            var maximum = shift.GetUpgradeMaximum(station);
             Label(title, position + new Vector2(0, 82), new Vector2(390, 42), 24, Ink, FontStyle.Bold);
-            Label($"Lv.{current} / 5", position + new Vector2(0, 42), new Vector2(250, 34), 20, Coral, FontStyle.Bold);
+            Label($"Lv.{current} / {maximum}", position + new Vector2(0, 42), new Vector2(250, 34), 20, Coral, FontStyle.Bold);
             Label(effect, position + new Vector2(0, 3), new Vector2(390, 38), 17, Ink, FontStyle.Normal);
             if (shift.Level < requiredLevel)
             {
@@ -310,13 +346,9 @@ namespace CoffeeTown.Runtime
                 return;
             }
             var cost = shift.GetUpgradeCost(station);
-            Button(current >= 5 ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -82), new Vector2(280, 50), current >= 5 ? Color.gray : Sage, () => {
-                var purchased = current < 5 && shift.TryUpgradeStation(station);
-                if (purchased)
-                {
-                    auth.SaveUpgrade(UpgradeId(station), shift.GetUpgradeLevel(station));
-                    auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
-                }
+            Button(current >= maximum ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -82), new Vector2(280, 50), current >= maximum ? Color.gray : Sage, () => {
+                var purchased = current < maximum && shift.TryUpgradeStation(station);
+                if (purchased) SaveLocalProgress();
                 ShowShop();
             });
         }
@@ -335,12 +367,7 @@ namespace CoffeeTown.Runtime
             }
             Button(current >= maximum ? "MAX" : $"{cost}G 업그레이드", position + new Vector2(0, -82), new Vector2(280, 50), current >= maximum ? Color.gray : Sage, () => {
                 var purchased = current < maximum && purchase();
-                if (purchased)
-                {
-                    auth.SaveUpgrade(title == "인벤토리 선반" ? "inventory_storage" : "grinder_automation",
-                        title == "인벤토리 선반" ? shift.InventoryUpgradeLevel : shift.AutomationLevel);
-                    auth.SaveProgress(shift.Gold, shift.Experience, shift.Level);
-                }
+                if (purchased) SaveLocalProgress();
                 ShowShop();
             });
         }
@@ -358,37 +385,48 @@ namespace CoffeeTown.Runtime
 
         private void ShowProfile()
         {
-            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(760, 700), new Color32(35, 25, 29, 244));
-            Label("BARISTA PROFILE", new Vector2(0, 280), new Vector2(650, 60), 42, Cream, FontStyle.Bold);
-            var portrait = new GameObject("Profile Portrait", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            Rect(portrait.rectTransform, new Vector2(0, 155), new Vector2(120, 120));
-            portrait.color = new Color32(210, 176, 146, 255);
-            if (auth.IsSignedIn && !string.IsNullOrEmpty(auth.AvatarUrl)) StartCoroutine(LoadAvatar(portrait, auth.AvatarUrl));
-            Label(auth.IsSignedIn ? auth.DisplayName : "게스트 바리스타", new Vector2(0, 70), new Vector2(600, 55), 31, Color.white, FontStyle.Bold);
-            Label(auth.IsSignedIn ? "소셜 계정 연결됨 · 클라우드 저장 사용" : "게스트 진행은 기기에만 임시 저장됩니다", new Vector2(0, 15), new Vector2(650, 45), 20, Coral, FontStyle.Normal);
-            Label($"CAFE Lv.{shift.Level}\n보유 골드 {shift.Gold} G", new Vector2(0, -80), new Vector2(500, 100), 25, Cream, FontStyle.Bold);
-            if (auth.IsSignedIn) Button("로그아웃", new Vector2(0, -165), new Vector2(360, 62), new Color32(101, 78, 71, 255), () => { auth.SignOut(); ShowTitle(); });
-            Button("카페로 돌아가기", new Vector2(0, -260), new Vector2(420, 66), Sage, ShowHub);
+            ResetScreen(); AddBackdrop(); Panel(Vector2.zero, new Vector2(1040, 880), new Color32(35, 25, 29, 247));
+            Label("BARISTA SELECT", new Vector2(0, 380), new Vector2(760, 60), 42, Cream, FontStyle.Bold);
+            Label("검은 배경 원본 캐릭터 시트 · 선택 정보는 기기에 저장됩니다", new Vector2(0, 330), new Vector2(820, 38), 18, Coral, FontStyle.Normal);
+
+            CharacterCard(BaristaCharacterId.Jieun, new Vector2(-240, 85));
+            CharacterCard(BaristaCharacterId.Jaehee, new Vector2(240, 85));
+
+            Label($"CAFE Lv.{shift.Level}   ·   보유 골드 {shift.Gold} G", new Vector2(0, -245), new Vector2(700, 44), 23, Cream, FontStyle.Bold);
+            Button("카페로 돌아가기", new Vector2(0, -340), new Vector2(420, 66), Sage, ShowHub);
         }
 
-        private IEnumerator LoadAvatar(RawImage target, string url)
+        private void CharacterCard(BaristaCharacterId id, Vector2 position)
         {
-            using (var request = UnityWebRequestTexture.GetTexture(url))
-            {
-                yield return request.SendWebRequest();
-                if (request.result == UnityWebRequest.Result.Success && target != null)
-                {
-                    target.texture = DownloadHandlerTexture.GetContent(request);
-                    target.color = Color.white;
-                }
-            }
+            var selected = BaristaCharacterCatalog.Selected == id;
+            Panel(position, new Vector2(380, 500), selected ? new Color32(231, 111, 86, 255) : new Color32(80, 68, 70, 255));
+            Panel(position, new Vector2(360, 480), Color.black);
+            Picture($"{id} Character", BaristaCharacterCatalog.LoadSheet(id), BaristaCharacterCatalog.PoseUv(0, 0), position + new Vector2(0, 30), new Vector2(300, 400), .04f);
+            Label(BaristaCharacterCatalog.DisplayName(id), position + new Vector2(0, 205), new Vector2(260, 42), 26, Cream, FontStyle.Bold);
+            Button(selected ? "선택됨" : "이 캐릭터 선택", position + new Vector2(0, -205), new Vector2(300, 58), selected ? Coral : Sage, () => SelectBarista(id));
         }
 
-        private void StartAuth(string provider)
+        private void SelectBarista(BaristaCharacterId id)
         {
-            auth.SetGuestProgress(shift.Gold, shift.Experience, shift.Level);
-            notice = auth.SignIn(provider) ? "브라우저에서 로그인을 완료하면 게임으로 돌아옵니다" : "Supabase 환경 설정을 찾지 못했습니다";
-            ShowTitle();
+            BaristaCharacterCatalog.Select(id);
+            baristaView?.SetSelectedCharacter(id, false);
+            ShowProfile();
+        }
+
+        private void LoadLocalProgress()
+        {
+            shift.ApplyPersistentProgress(
+                PlayerPrefs.GetInt(GoldKey, 150),
+                PlayerPrefs.GetInt(ExperienceKey, 0),
+                PlayerPrefs.GetInt(LevelKey, 1));
+        }
+
+        private void SaveLocalProgress()
+        {
+            PlayerPrefs.SetInt(GoldKey, shift.Gold);
+            PlayerPrefs.SetInt(ExperienceKey, shift.Experience);
+            PlayerPrefs.SetInt(LevelKey, shift.Level);
+            PlayerPrefs.Save();
         }
 
         private void ResetScreen()
@@ -407,6 +445,16 @@ namespace CoffeeTown.Runtime
         {
             var image = new GameObject("Background", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             Rect(image.rectTransform, Vector2.zero, new Vector2(1920, 1080)); image.texture = background; image.color = new Color32(190, 170, 160, 255);
+        }
+
+        private void Picture(string name, Texture texture, Rect uv, Vector2 position, Vector2 size, float delay)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            Rect(image.rectTransform, position, size);
+            image.texture = texture;
+            image.uvRect = uv;
+            image.raycastTarget = false;
+            image.gameObject.AddComponent<UiMotion>().Configure(false, delay);
         }
 
         private RectTransform Panel(Vector2 position, Vector2 size, Color color)

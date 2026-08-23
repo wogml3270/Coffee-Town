@@ -2,6 +2,7 @@ from collections import deque
 from pathlib import Path
 import sys
 
+# pyrefly: ignore [missing-import]
 from PIL import Image, ImageFilter
 
 

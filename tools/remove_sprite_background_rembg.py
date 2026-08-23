@@ -1,6 +1,8 @@
 from pathlib import Path
 
+# pyrefly: ignore [missing-import]
 from PIL import Image
+# pyrefly: ignore [missing-import]
 from rembg import new_session, remove
 
 

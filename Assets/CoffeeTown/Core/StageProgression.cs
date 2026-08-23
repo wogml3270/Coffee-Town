@@ -33,15 +33,15 @@ namespace CoffeeTown.Core
     {
         private static readonly StageDefinition[] Stages =
         {
-            new StageDefinition(1, "첫 영업", "아메리카노 · 카페라떼", 1, 3, 300f, 180, 35,
+            new StageDefinition(1, "첫 영업", "아메리카노 · 카페라떼", 1, 3, 90f, 180, 35,
                 MenuKind.HotAmericano, MenuKind.CafeLatte),
-            new StageDefinition(2, "차가운 첫 주문", "아이스 아메리카노 해금", 2, 4, 285f, 205, 42,
+            new StageDefinition(2, "차가운 첫 주문", "아이스 아메리카노 해금", 2, 4, 90f, 205, 42,
                 MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano),
-            new StageDefinition(3, "상큼한 오후", "레몬에이드 해금", 3, 5, 275f, 235, 50,
+            new StageDefinition(3, "상큼한 오후", "레몬에이드 해금", 3, 5, 90f, 235, 50,
                 MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano, MenuKind.Lemonade),
-            new StageDefinition(4, "점심 러시", "아이스 카페라떼 해금", 4, 6, 265f, 270, 58,
+            new StageDefinition(4, "점심 러시", "아이스 카페라떼 해금", 4, 6, 90f, 270, 58,
                 MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano, MenuKind.Lemonade, MenuKind.IcedCafeLatte),
-            new StageDefinition(5, "동네의 명물", "자몽에이드 · CHAPTER 1 피날레", 5, 7, 255f, 320, 70,
+            new StageDefinition(5, "동네의 명물", "자몽에이드 · CHAPTER 1 피날레", 5, 7, 90f, 320, 70,
                 MenuKind.HotAmericano, MenuKind.CafeLatte, MenuKind.IcedAmericano, MenuKind.Lemonade, MenuKind.IcedCafeLatte, MenuKind.GrapefruitAde)
         };
 
